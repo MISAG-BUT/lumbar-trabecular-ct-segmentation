@@ -1,64 +1,115 @@
-# [BVM 2027] TODO: Paper title – Automatic Segmentation of Lumbar Vertebral Trabecular Bone in CT
+# [BVM 2027] Deep Learning Segmentation of the Lumbar Vertebral Trabecular Compartment in CT
 
 ## Overview
 
-Repository for the paper **"TODO: full paper title"** (BVM 2027).
+Repository accompanying the paper **“Deep learning segmentation of the lumbar vertebral trabecular compartment in CT”**, submitted to **Bildverarbeitung für die Medizin 2027 (BVM 2027)**.
 
-### Read the paper: TODO (link after publication)
+**Paper:** publication link to be added after acceptance/publication  
+**Models:** Zenodo link to be added after release
 
-**Authors:** TODO  
-**Author affiliations:** TODO  
-\* Corresponding author: TODO (e-mail)
+### Authors
 
-This repository contains the code accompanying the paper. The framework performs
-fully automatic 3D segmentation of the **trabecular bone of lumbar vertebrae** in CT scans.
-The models are based on the [nnU-Net v2 framework](https://github.com/MIC-DKFZ/nnUNet)
-and were trained in two variants: standard nnU-Net and the Residual Encoder
-(ResEnc L) preset.
+- **Michal Nohel**<sup>1,2,*</sup>
+- **Roman Jakubicek**<sup>1</sup>
+- **Vlastimil Valek**<sup>3,4</sup>
+- **Marek Dostal**<sup>3,5</sup>
+- **Jiri Chmelik**<sup>1</sup>
 
-## Dataset
+<sup>1</sup> Department of Biomedical Engineering, Faculty of Electrical Engineering and Communication, Brno University of Technology, Brno, Czech Republic  
+<sup>2</sup> Department of Deputy Director for Science and Research, University Hospital & Faculty of Medicine, Ostrava, Czech Republic  
+<sup>3</sup> Department of Radiology and Nuclear Medicine, University Hospital Brno, Brno, Czech Republic  
+<sup>4</sup> Department of Radiology and Nuclear Medicine, Faculty of Medicine, Masaryk University, Brno, Czech Republic  
+<sup>5</sup> Department of Biophysics, Masaryk University, Brno, Czech Republic  
 
-Training and evaluation data combine two sources:
+<sup>*</sup> Corresponding author: Michal Nohel — `xnohel04@vutbr.cz`
 
-| Dataset | Description | Link |
+This repository contains the code used for data preparation, nnU-Net training setup, inference, evaluation, quality-control analyses, statistical testing, and generation of paper-ready results.
+
+The framework performs fully automatic 3D segmentation of the **trabecular compartment of lumbar vertebrae** in CT. Two nnU-Net v2 architectures were evaluated:
+
+- standard **3D full-resolution nnU-Net**
+- **ResEncL**, the large residual-encoder nnU-Net configuration
+
+Two anatomical input extents were investigated: the original/full field of view and a lumbar-cropped variant.
+
+---
+
+## Datasets
+
+Training and evaluation combine two publicly available CT resources.
+
+| Dataset | Description | Resource |
 |---|---|---|
-| LumVBCanSeg | TODO: number of cases, short description | TODO |
-| Spinal-Multiple-Myeloma-SEG (TCIA) | Multiple myeloma patients, conventional CT, expert-corrected trabecular masks | TODO |
+| **Spinal-Multiple-Myeloma-SEG – trabecular extension** | 71 CT examinations from patients with multiple myeloma with expert-validated trabecular compartment annotations. Labels L1–L6 where anatomically present; completely destroyed compartments may be intentionally unlabeled. | [MELBA paper](https://doi.org/10.59275/j.melba.2026-d741) · [Zenodo extension](https://doi.org/10.5281/zenodo.21628233) · [TCIA source dataset](https://doi.org/10.7937/k4qv-hh78) · [Scientific Data paper](https://doi.org/10.1038/s41597-026-08061-x) |
+| **LumVBCanSeg** | 185 lumbar CT examinations with voxel-wise cancellous/trabecular compartment annotations of L1–L5. | [Zenodo](https://doi.org/10.5281/zenodo.8181250) |
 
-Two nnU-Net datasets were built from them (patient-level ~80 % / 20 % train/test split,
-follow-ups of the same patient always in the same fold):
+The combined cohort contains **256 CT examinations**. Data were split at the patient level into:
 
-- `Dataset910_LumbarTrabecularSeg_FullFOV` – full field of view
-- `Dataset911_LumbarTrabecularSeg_LumbarCrop` – cropped to the lumbar region
+- **204 training examinations**
+- **52 independent test examinations**
 
-Number of training / test cases: TODO. Patient-level 5-fold splits are identical for both datasets.
+Follow-up examinations from the same patient were always kept in the same subset. Five-fold cross-validation was performed only within the 204-examination training subset.
 
-## Key Features
+### nnU-Net dataset IDs
 
-- Trabecular bone segmentation of lumbar vertebrae (L1–L6)
-- Two input variants: full FOV and lumbar crop, incl. cross-FOV experiments (2×2)
-- Standard nnU-Net and ResEnc L models, 5-fold cross-validation ensemble (and fold `all`)
-- Evaluation with Dice, HD95 and volumes, explicit handling of empty masks
-- QC of cranial false positives, paired Wilcoxon tests, comparison with a historical baseline
-- Reproducible pipeline: data preparation → training → inference → evaluation → analysis
+- `Dataset910_LumbarTrabecularSeg_FullFOV` — full field-of-view variant
+- `Dataset911_LumbarTrabecularSeg_LumbarCrop` — lumbar-cropped variant
+
+The patient-level five-fold split is identical for both variants and is provided as `splits_final.json` with the trained-model release.
+
+---
+
+## Output labels
+
+The models produce a multiclass segmentation of the lumbar vertebral trabecular compartment:
+
+| Label | Structure |
+|---:|---|
+| 0 | Background |
+| 1 | L1 |
+| 2 | L2 |
+| 3 | L3 |
+| 4 | L4 |
+| 5 | L5 |
+| 6 | L6 |
+
+L6 was rare in the study cohort and should be considered an anatomical edge case rather than a routinely validated target.
+
+---
+
+## Key features
+
+- Fully automatic 3D segmentation of lumbar vertebral trabecular compartments
+- Combined training on standard lumbar CT and pathologically altered multiple-myeloma CT
+- Standard nnU-Net and ResEncL architectures
+- Full-FOV and lumbar-cropped input variants
+- Patient-grouped five-fold cross-validation and independent hold-out evaluation
+- Five-fold ensemble inference and `fold_all` models
+- Dice and HD95 evaluation with explicit handling of pathologically absent compartments
+- Analysis of gross cranial false-positive predictions
+- Paired case-level Wilcoxon signed-rank testing with Holm correction
+- Descriptive comparison with a historical LumVBCanSeg-only model
+- Reproducible pipeline from data preparation to paper-ready figures and tables
+
+---
 
 ## Repository structure
 
-```
+```text
 scripts/
 ├── data_preparation/   # DICOM -> NIfTI, nnU-Net dataset creation, patient-level splits
-├── training/           # notes on nnU-Net training (done on a cluster)
-├── inference/          # nnU-Net prediction (run_nnunet_inference.sh)
-├── evaluation/         # metrics of predictions and of the historical baseline
-├── analysis/           # QC, statistics (Wilcoxon), paper-ready results tables/figures
-└── utils/              # helpers (e.g. MITK copies for visual inspection)
+├── training/           # nnU-Net training notes and cluster commands
+├── inference/          # inference scripts for main and cross-FOV experiments
+├── evaluation/         # prediction metrics and historical-baseline evaluation
+├── analysis/           # QC, Wilcoxon tests, result tables and figures
+└── utils/              # helper scripts for inspection and file handling
 ```
 
-## Usage
+---
 
-### Installation
+## Installation
 
-The project uses [uv](https://docs.astral.sh/uv/):
+The project uses [uv](https://docs.astral.sh/uv/) for environment management.
 
 ```bash
 git clone https://github.com/MISAG-BUT/lumbar-trabecular-ct-segmentation.git
@@ -66,8 +117,7 @@ cd lumbar-trabecular-ct-segmentation
 uv sync
 ```
 
-nnU-Net needs environment variables for raw data, preprocessed data and results, see the
-[official instructions](https://github.com/MIC-DKFZ/nnUNet/blob/master/documentation/set_environment_variables.md):
+nnU-Net v2 requires the standard environment variables:
 
 ```bash
 export nnUNet_raw=/path/to/nnUNet_raw
@@ -75,14 +125,19 @@ export nnUNet_preprocessed=/path/to/nnUNet_preprocessed
 export nnUNet_results=/path/to/nnUNet_results
 ```
 
-> Paths inside the scripts (e.g. `F:/BVM_2027_DATA/...`, `/home/nohel/DATA/...`) are
-> machine-specific and must be adjusted. TODO: move them to command-line arguments / config.
+See the [official nnU-Net documentation](https://github.com/MIC-DKFZ/nnUNet/blob/master/documentation/set_environment_variables.md).
+
+> Some scripts currently contain machine-specific paths used during the study. Adjust them to your local environment or pass the corresponding paths through the script arguments where available.
+
+---
+
+## Workflow
 
 ### 1. Data preparation
 
 ```bash
-uv run python scripts/data_preparation/extract_conventional_ct.py          # DICOM -> NIfTI
-uv run python scripts/data_preparation/copy_segmentations.py               # align orientation
+uv run python scripts/data_preparation/extract_conventional_ct.py
+uv run python scripts/data_preparation/copy_segmentations.py
 uv run python scripts/data_preparation/create_dataset910_for_nnUNet.py
 uv run python scripts/data_preparation/create_dataset911_from_dataset910.py
 uv run python scripts/data_preparation/create_patient_level_splits_910_911.py
@@ -90,19 +145,36 @@ uv run python scripts/data_preparation/create_patient_level_splits_910_911.py
 
 ### 2. Training
 
-Standard nnU-Net v2 training on a cluster, see [scripts/training](scripts/training/README.md).
+Training was performed with nnU-Net v2 on a computing cluster.
+
+See [`scripts/training/`](scripts/training/) for the training commands and notes used in the study.
 
 ### 3. Inference
 
+Five-fold ensemble inference:
+
 ```bash
-nnUNetv2_predict_from_modelfolder -i INPUT_FOLDER -o OUTPUT_FOLDER -m MODEL_FOLDER        # 5-fold ensemble
-nnUNetv2_predict_from_modelfolder -i INPUT_FOLDER -o OUTPUT_FOLDER -m MODEL_FOLDER -f all # model trained on all data
+nnUNetv2_predict_from_modelfolder \
+  -i INPUT_FOLDER \
+  -o OUTPUT_FOLDER \
+  -m MODEL_FOLDER \
+  -f 0 1 2 3 4
 ```
 
-All experiments of the paper (main, cross-FOV, fold all, out-of-fold):
+Inference with the model trained on the complete 204-examination training subset:
 
 ```bash
-DRY_RUN=1 ./scripts/inference/run_nnunet_inference.sh   # only print commands
+nnUNetv2_predict_from_modelfolder \
+  -i INPUT_FOLDER \
+  -o OUTPUT_FOLDER \
+  -m MODEL_FOLDER \
+  -f all
+```
+
+To reproduce the paper experiments:
+
+```bash
+DRY_RUN=1 ./scripts/inference/run_nnunet_inference.sh
 ./scripts/inference/run_nnunet_inference.sh
 ```
 
@@ -116,40 +188,100 @@ uv run python scripts/analysis/paired_wilcoxon_bvm.py
 uv run python scripts/analysis/make_bvm_results_final.py
 ```
 
-Use `--help` on each script for its arguments.
+Use `--help` on individual scripts for available arguments.
 
-## Model Availability
+---
 
-TODO: pre-trained models (Zenodo / other link) and a list of what is included
-(nnU-Net and ResEnc L, Dataset910 / Dataset911, folds 0–4 and `all`).
+## Trained models
 
-## Results
+Pre-trained models will be released on **Zenodo**. The record will contain:
 
-TODO: summary table (Dice / HD95) and a figure with example segmentations.
+- `Dataset910` — full-FOV models
+  - standard 3D full-resolution nnU-Net
+  - ResEncL
+- `Dataset911` — lumbar-cropped models
+  - standard 3D full-resolution nnU-Net
+  - ResEncL
+- `fold_0` to `fold_4` for each configuration
+- `fold_all` trained on the complete 204-examination training subset
+- `splits_final.json`
+- nnU-Net model metadata (`dataset.json`, `plans.json`, and corresponding configuration files)
 
-## Recommended Model
+**Zenodo:** link to be added after publication of the model record.
 
-TODO: which model/configuration to recommend based on the paper's results.
+---
+
+## Main results
+
+The primary experiment used the lumbar-cropped input (`Dataset911`).
+
+| Cohort | Model | Dice | HD95 [mm] |
+|---|---|---:|---:|
+| LumVBCanSeg test | nnU-Net | 0.964 ± 0.053 | 2.37 ± 5.82 |
+| LumVBCanSeg test | ResEncL | **0.967 ± 0.047** | **2.13 ± 5.27** |
+| Multiple-myeloma test | nnU-Net | 0.897 ± 0.235 | 5.28 ± 10.01 |
+| Multiple-myeloma test | ResEncL | **0.902 ± 0.237** | **3.60 ± 8.55** |
+
+On the independent multiple-myeloma test set, the paired case-level difference in Dice was not statistically significant (`p_Holm = 0.847`), whereas ResEncL significantly reduced HD95 (`p_Holm = 0.031`).
+
+In the field-of-view experiment, ResEncL trained on full-FOV data (`Dataset910`) achieved a mean Dice of **0.913** with both cropped and full-FOV test inputs, with HD95 values of **3.17 mm** and **3.18 mm**, respectively.
+
+---
+
+## Recommended model
+
+For general use, we recommend the **ResEncL model trained on the full field of view (`Dataset910`)**.
+
+This configuration showed the most stable performance across input extents and avoided the strong HD95 degradation observed when the crop-trained ResEncL model was applied to full-FOV input.
+
+Use:
+
+- `fold_0`–`fold_4` ensemble when reproducing the independent-test evaluation setup from the paper
+- `fold_all` when a single model trained on the complete 204-examination training subset is preferred
+
+The models remain research tools and have not been validated for clinical decision-making. Severe vertebral destruction and rare anatomical variants such as L6 remain challenging.
+
+---
 
 ## Citation
 
-TODO: BibTeX after publication.
+The associated manuscript has been submitted to **Bildverarbeitung für die Medizin 2027 (BVM 2027)**.
 
 ```bibtex
-@inproceedings{TODO,
-  title     = {TODO},
-  author    = {TODO},
+@inproceedings{nohel2027trabecular,
+  title     = {Deep Learning Segmentation of the Lumbar Vertebral Trabecular Compartment in CT},
+  author    = {Nohel, Michal and Jakubicek, Roman and Valek, Vlastimil and Dostal, Marek and Chmelik, Jiri},
   booktitle = {Bildverarbeitung für die Medizin 2027},
   year      = {2027}
 }
 ```
 
+The final publication DOI and Zenodo model DOI will be added after publication/release.
+
+If you use the models or code, please also cite the relevant source datasets and nnU-Net.
+
+---
+
+## Related resources
+
+- [Spinal-Multiple-Myeloma-SEG — TCIA](https://doi.org/10.7937/k4qv-hh78)
+- [Spinal-Multiple-Myeloma-SEG — Scientific Data](https://doi.org/10.1038/s41597-026-08061-x)
+- [Trabecular segmentation extension — MELBA](https://doi.org/10.59275/j.melba.2026-d741)
+- [Trabecular segmentation extension — Zenodo](https://doi.org/10.5281/zenodo.21628233)
+- [Spinal-Multiple-Myeloma-SEG GitHub repository](https://github.com/MISAG-BUT/Spinal-Multiple-Myeloma-SEG)
+- [LumVBCanSeg](https://doi.org/10.5281/zenodo.8181250)
+- [nnU-Net](https://github.com/MIC-DKFZ/nnUNet)
+
+---
+
 ## License
 
 Released under the [Apache License 2.0](LICENSE).
 
+---
+
 ## Acknowledgements
 
-TODO: funding, data providers (TCIA, LumVBCanSeg), nnU-Net
-([Isensee et al., 2021](https://www.nature.com/articles/s41592-020-01008-z)).
+This work was supported by the Ministry of Education, Youth and Sports of the Czech Republic through the **e-INFRA CZ (ID:90254)** and by the **Ministry of Health, Czech Republic — conceptual development of research organization (FNBr, 65269705)**.
 
+We acknowledge the authors and maintainers of the LumVBCanSeg and Spinal-Multiple-Myeloma-SEG datasets, The Cancer Imaging Archive (TCIA), and the developers of [nnU-Net](https://github.com/MIC-DKFZ/nnUNet).
