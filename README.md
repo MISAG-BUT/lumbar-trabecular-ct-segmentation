@@ -7,21 +7,16 @@ Repository accompanying the paper **“Deep learning segmentation of the lumbar 
 **Paper:** publication link to be added after acceptance/publication  
 **Models:** Zenodo link to be added after release
 
-### Authors
+**Authors:** Michal Nohel<sup>1,*</sup>, Vlastimil Valek<sup>2,3</sup>, Roman Jakubicek<sup>1</sup>, Marek Dostal<sup>2,4</sup>, Jiri Chmelik<sup>1</sup>
 
-- **Michal Nohel**<sup>1,2,*</sup>
-- **Roman Jakubicek**<sup>1</sup>
-- **Vlastimil Valek**<sup>3,4</sup>
-- **Marek Dostal**<sup>3,5</sup>
-- **Jiri Chmelik**<sup>1</sup>
+**Affiliations:**
 
-<sup>1</sup> Department of Biomedical Engineering, Faculty of Electrical Engineering and Communication, Brno University of Technology, Brno, Czech Republic  
-<sup>2</sup> Department of Deputy Director for Science and Research, University Hospital & Faculty of Medicine, Ostrava, Czech Republic  
-<sup>3</sup> Department of Radiology and Nuclear Medicine, University Hospital Brno, Brno, Czech Republic  
-<sup>4</sup> Department of Radiology and Nuclear Medicine, Faculty of Medicine, Masaryk University, Brno, Czech Republic  
-<sup>5</sup> Department of Biophysics, Masaryk University, Brno, Czech Republic  
+<sup>1</sup> Department of Biomedical Engineering, Faculty of Electrical Engineering and Communication, Brno University of Technology, Brno, Czech Republic<br>
+<sup>2</sup> Department of Radiology and Nuclear Medicine, University Hospital Brno, Brno, Czech Republic<br>
+<sup>3</sup> Department of Radiology and Nuclear Medicine, Faculty of Medicine, Masaryk University, Brno, Czech Republic<br>
+<sup>4</sup> Department of Biophysics, Masaryk University, Brno, Czech Republic
 
-<sup>*</sup> Corresponding author: Michal Nohel — `xnohel04@vutbr.cz`
+<sup>*</sup> Corresponding author: Michal Nohel (xnohel04@vutbr.cz)
 
 This repository contains the code used for data preparation, nnU-Net training setup, inference, evaluation, quality-control analyses, statistical testing, and generation of paper-ready results.
 
