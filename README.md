@@ -149,22 +149,46 @@ See [`scripts/training/`](scripts/training/) for the training commands and notes
 Five-fold ensemble inference:
 
 ```bash
-nnUNetv2_predict_from_modelfolder \
+nnUNetv2_predict \
   -i INPUT_FOLDER \
   -o OUTPUT_FOLDER \
-  -m MODEL_FOLDER \
+  -d 911 \
+  -c 3d_fullres \
   -f 0 1 2 3 4
 ```
 
 Inference with the model trained on the complete 204-examination training subset:
 
 ```bash
+nnUNetv2_predict \
+  -i INPUT_FOLDER \
+  -o OUTPUT_FOLDER \
+  -d 911 \
+  -c 3d_fullres \
+  -f all
+```
+
+For ResEncL, add `-p nnUNetResEncUNetLPlans` to either command. Use dataset ID
+`910` for a model trained on full-FOV data. The nnU-Net environment variables
+must point to the matching model results and dataset files.
+
+#### Inference by model folder
+
+Alternatively, nnU-Net can load a model directly from its folder. This is useful
+when `nnUNet_results` is not set:
+
+```bash
 nnUNetv2_predict_from_modelfolder \
   -i INPUT_FOLDER \
   -o OUTPUT_FOLDER \
-  -m MODEL_FOLDER \
-  -f all
+  -m /path/to/nnUNet_results/Dataset911_LumbarTrabecularSeg_LumbarCrop/nnUNetTrainer__nnUNetPlans__3d_fullres \
+  -f 0 1 2 3 4
 ```
+
+Use the corresponding model folder for the dataset and architecture. For a model
+trained on all training cases, replace the fold list with `-f all`. Unlike
+`nnUNetv2_predict`, this command takes the model folder with `-m` rather than a
+dataset ID and configuration.
 
 To reproduce the paper experiments:
 

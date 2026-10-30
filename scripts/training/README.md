@@ -13,8 +13,12 @@ without any custom training code, so there are no training scripts in this repos
 Typical commands:
 
 ```bash
-nnUNetv2_plan_and_preprocess -d 910 -c 3d_fullres --verify_dataset_integrity
-nnUNetv2_train 910 3d_fullres <FOLD>        # FOLD = 0..4
+nnUNetv2_plan_and_preprocess -d <DATASET_ID> -c 3d_fullres --verify_dataset_integrity
+nnUNetv2_train <DATASET_ID> 3d_fullres <FOLD>                    # standard nnU-Net
+nnUNetv2_train <DATASET_ID> 3d_fullres <FOLD> -p nnUNetResEncUNetLPlans
 ```
+
+Use `<DATASET_ID>` `910` or `911` and run each training command for folds `0`–`4`.
+The ResEncL plan name matches the inference script.
 
 Inference with the trained models: [`../inference`](../inference).
