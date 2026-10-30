@@ -61,8 +61,8 @@ scripts/
 The project uses [uv](https://docs.astral.sh/uv/):
 
 ```bash
-git clone https://github.com/MISAG-BUT/BVM_2027_trabecular_segmentation.git
-cd BVM_2027_trabecular_segmentation
+git clone https://github.com/MISAG-BUT/lumbar-trabecular-ct-segmentation.git
+cd lumbar-trabecular-ct-segmentation
 uv sync
 ```
 
