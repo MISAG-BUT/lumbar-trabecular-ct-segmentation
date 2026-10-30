@@ -5,7 +5,7 @@ Create paper-ready Results outputs for the BVM lumbar trabecular segmentation st
 Inputs
 ------
 1) metrics_long.csv
-   New nnU-Net / ResEncL results from evaluate_bvm_predictions_v2.py
+   New nnU-Net / ResEncL results from evaluate_bvm_predictions.py
 
 2) baseline_metrics_long.csv
    Historical LumVBCanSeg-only nnU-Net results
@@ -448,7 +448,7 @@ def main():
         "--metrics",
         type=Path,
         default=Path(r"E:\nnUNet_v2_MAIN_FILE\nnUNet_results\predikt_bvm\evaluation\metrics_long.csv"),
-        help="metrics_long.csv from evaluate_bvm_predictions_v2.py",
+        help="metrics_long.csv from evaluate_bvm_predictions.py",
     )
     parser.add_argument(
         "--baseline",

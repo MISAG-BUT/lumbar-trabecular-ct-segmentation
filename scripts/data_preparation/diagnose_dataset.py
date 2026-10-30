@@ -121,7 +121,7 @@ class DatasetDiagnostics:
         if len(self.patients_with_conv_ct) > 0:
             logger.info(f"✓ Dataset ready! {len(self.patients_with_conv_ct)}/{self.stats['total_patients']} "
                         f"patients have conventional CT.")
-            logger.info("  Run: python extract_conventional_ct.py")
+            logger.info("  Run: python scripts/data_preparation/extract_conventional_ct.py")
         else:
             logger.warning("✗ No conventional CT ('konv') series found!")
             logger.warning("  Please verify the dataset structure and DICOM tags.")

@@ -45,7 +45,7 @@ def make_mitk_copy(src: Path, dst: Path):
 def main():
     if len(sys.argv) != 2:
         print("Usage:")
-        print("  uv run python make_mitk_copies.py Myel_021")
+        print("  uv run python scripts/utils/make_mitk_copies.py Myel_021")
         sys.exit(1)
 
     case_id = sys.argv[1]

@@ -15,7 +15,7 @@ Distinguish two different error types without requiring a whole-spine label map:
    prediction overlapping GT L1. This is a stronger candidate for a wrong-level
    false detection (e.g. a thoracic vertebra segmented as a lumbar level).
 
-The script scans nnU-Net prediction folders used by evaluate_bvm_predictions_v2.py,
+The script scans nnU-Net prediction folders used by evaluate_bvm_predictions.py,
 compares each prediction with GT, and writes detailed and summary CSV files.
 
 Important
