@@ -7,7 +7,7 @@ Repository accompanying the paper **“Deep learning segmentation of the lumbar 
 **Paper:** publication link to be added after acceptance/publication  
 **Models:** Zenodo link to be added after release
 
-**Authors:** Michal Nohel<sup>1,*</sup>, Vlastimil Valek<sup>2,3</sup>, Roman Jakubicek<sup>1</sup>, Marek Dostal<sup>2,4</sup>, Jiri Chmelik<sup>1</sup>
+**Authors:** Michal Nohel<sup>1,*</sup>, Roman Jakubicek<sup>1</sup>, Vlastimil Valek<sup>2,3</sup>, Marek Dostal<sup>2,4</sup>, Jiri Chmelik<sup>1</sup>
 
 **Affiliations:**
 
