@@ -8,7 +8,7 @@ trabecular bone (Dataset910 FullFOV, Dataset911 LumbarCrop).
 ```
 scripts/
 ├── data_preparation/   # DICOM -> NIfTI, nnU-Net dataset creation, patient-level splits
-├── training/           # nnU-Net training (placeholder)
+├── training/           # notes on nnU-Net training (done on a cluster)
 ├── inference/          # nnU-Net prediction (run_nnunet_inference.sh)
 ├── evaluation/         # metrics of predictions and of the historical baseline
 ├── analysis/           # QC, statistics (Wilcoxon), paper-ready results tables/figures
