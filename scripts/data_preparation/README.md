@@ -72,20 +72,17 @@ The [train/test manifest](definitions/train_test_split.json) and [CV folds](defi
 are the corrected definitions derived from the original archived assignments. The
 only change is the reassignment and renaming of the corrected examination.
 Dataset910 and Dataset911 have 203 training and 53 hold-out cases. Dataset911
-retains the full caudal and in-plane extent. It requests a **20 mm cranial margin**
-above the superior T10 boundary by default. The crop uses the physical RAS
-slice spacing, rounds up to a whole slice and clips to the acquired CT extent.
-The same slice bounds apply to CT, trabecular masks and the whole-spine mask
-used for crop QC. Preparation fails if any annotated trabecular voxel would be
-discarded. Use the optional --cranial-margin-mm argument to override the default.
-The crop_parameters.csv report records requested and retained margins in mm and
-slices, whether the margin was clipped, and the final exclusive stop index.
-LumVBCanSeg images are copied without cropping.
+reorients MM images and masks to RAS and retains all slices from the inferior end
+through the most superior slice containing T10. It preserves the full in-plane
+extent. The same slice bounds apply to CT, trabecular masks and the whole-spine
+mask used for crop QC. Preparation fails if the crop would discard any
+annotated trabecular voxel. The crop_parameters.csv report records the final
+exclusive stop index and original and retained slice counts. LumVBCanSeg images
+are copied without cropping.
 
-The original BVM submission used 0 mm in the executed Dataset911 crop setting,
-despite a 20 mm description in the script. The 20 mm default is a methodological
-change for the revision. Dataset912 has 148 training cases, uses the LumVBCanSeg
-members of the same folds, and copies the 53 Dataset911 hold-out pairs byte for byte. The baseline's training
+Dataset912 has 148 training examinations, uses the LumVBCanSeg members of the
+same folds, and copies the 53 Dataset911 hold-out pairs byte for byte.
+The baseline's training
 label space is L1-L5. Hold-out reference masks preserve L6 for separate analysis.
 For primary paired comparisons involving Dataset912, use L1-L5.
 

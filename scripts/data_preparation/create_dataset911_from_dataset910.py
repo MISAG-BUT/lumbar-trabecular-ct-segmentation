@@ -18,7 +18,7 @@ LOGIC
 - X and Y dimensions are NOT cropped.
 - Crop boundary is defined using the full-spine segmentation.
 - T10 = label 17.
-- Retain 20 mm above the superior T10 boundary by default.
+- Retain the entire most superior slice containing T10.
 - Everything caudal to that boundary is retained until the end of the scan.
 
 IMPORTANT
@@ -65,7 +65,6 @@ import os
 import csv
 import json
 import shutil
-import math
 
 import nibabel as nib
 import numpy as np
@@ -82,9 +81,6 @@ DATASET_NAME = "Dataset911_LumbarTrabecularSeg_LumbarCrop"
 TASK_NAME = "LumbarTrabecularSeg_LumbarCrop"
 
 T10_LABEL = 17
-
-# Keep additional cranial context above T10.
-DEFAULT_CROP_MARGIN_MM = 20.0
 
 # If T10 is not present:
 #
@@ -384,11 +380,7 @@ def get_myeloma_spine_segmentation(original_case_id):
     return str(SPINE_MASKS[canonical_case(original_case_id)])
 
 
-def determine_z_stop_from_t10(
-        spine_data,
-        spacing_z,
-        margin_mm=DEFAULT_CROP_MARGIN_MM,
-):
+def determine_z_stop_from_t10(spine_data):
     """
     spine_data MUST be in RAS orientation.
 
@@ -398,7 +390,7 @@ def determine_z_stop_from_t10(
 
     We want:
 
-        inferior end -> T10 + cranial margin
+        inferior end -> the most superior T10 slice
 
     therefore:
 
@@ -500,19 +492,8 @@ def determine_z_stop_from_t10(
     )
 
     # -------------------------------------------------------------
-    # Margin
-    # -------------------------------------------------------------
-
-    if not math.isfinite(spacing_z) or spacing_z <= 0:
-        raise ValueError(f"Invalid Z spacing: {spacing_z}")
-    if not math.isfinite(margin_mm) or margin_mm < 0:
-        raise ValueError(f"Invalid cranial margin: {margin_mm}")
-
-    # Include the superior T10 slice, then add whole slices up to the end of the scan.
-    available_margin_voxels = spine_data.shape[2] - z_max - 1
-    requested_margin_voxels = math.ceil(margin_mm / spacing_z)
-    retained_margin_voxels = min(available_margin_voxels, requested_margin_voxels)
-    z_stop = z_max + 1 + retained_margin_voxels
+    # Include the most superior T10 slice using an exclusive stop.
+    z_stop = z_max + 1
 
     return {
 
@@ -527,12 +508,6 @@ def determine_z_stop_from_t10(
 
         "labels_present":
             labels_present,
-
-        "requested_margin_mm": margin_mm,
-        "requested_margin_voxels": requested_margin_voxels,
-        "retained_margin_voxels": retained_margin_voxels,
-        "retained_margin_mm": retained_margin_voxels * spacing_z,
-        "margin_clipped": retained_margin_voxels < requested_margin_voxels,
     }
 
 
@@ -540,7 +515,7 @@ def determine_z_stop_from_t10(
 # MYELOMA CROP
 # =====================================================================
 
-def crop_myeloma_case(record, margin_mm):
+def crop_myeloma_case(record):
 
     case_id = record["case_id"]
 
@@ -683,18 +658,14 @@ def crop_myeloma_case(record, margin_mm):
     unit = image_ras.header.get_xyzt_units()[0]
     unit_to_mm = {"unknown": 1.0, "mm": 1.0, "meter": 1000.0, "micron": 0.001}
     spacing_z = float(image_ras.header.get_zooms()[2]) * unit_to_mm[unit]
+    if not np.isfinite(spacing_z) or spacing_z <= 0:
+        raise ValueError(f"{case_id}: invalid Z spacing: {spacing_z}")
 
     # -------------------------------------------------------------
     # Determine superior crop limit
     # -------------------------------------------------------------
 
-    crop_info = (
-        determine_z_stop_from_t10(
-            spine_data,
-            spacing_z,
-            margin_mm,
-        )
-    )
+    crop_info = determine_z_stop_from_t10(spine_data)
 
     z_stop = (
         crop_info["z_stop"]
@@ -715,7 +686,7 @@ def crop_myeloma_case(record, margin_mm):
     # We want to keep:
     #
     # |------------|
-    # pelvis ... T10 + margin
+    # pelvis ... the most superior T10 slice
     #
     # Therefore:
     #
@@ -882,12 +853,6 @@ def crop_myeloma_case(record, margin_mm):
     )
 
     print(
-        f"    Cranial margin: {margin_mm:g} mm requested, "
-        f"{crop_info['retained_margin_mm']:.3f} mm retained "
-        f"({crop_info['retained_margin_voxels']} slices)"
-    )
-
-    print(
         f"    z_stop: "
         f"{z_stop}"
     )
@@ -939,12 +904,6 @@ def crop_myeloma_case(record, margin_mm):
         "spacing_z_mm":
             spacing_z,
 
-        "requested_margin_mm": crop_info["requested_margin_mm"],
-        "requested_margin_voxels": crop_info["requested_margin_voxels"],
-        "retained_margin_mm": crop_info["retained_margin_mm"],
-        "retained_margin_voxels": crop_info["retained_margin_voxels"],
-        "margin_clipped": crop_info["margin_clipped"],
-
         "reduction_percent":
             round(
                 reduction_percent,
@@ -957,7 +916,7 @@ def crop_myeloma_case(record, margin_mm):
 # DATASET.JSON
 # =====================================================================
 
-def create_dataset_json(num_training_cases, margin_mm):
+def create_dataset_json(num_training_cases):
 
     dataset_json = {
 
@@ -968,7 +927,7 @@ def create_dataset_json(num_training_cases, margin_mm):
             "Trabecular lumbar vertebra segmentation. "
             "Dataset911 uses the exact same train/test split as Dataset910. "
             "Myeloma CT volumes are cropped in the cranio-caudal direction "
-            f"from the inferior end through T10 with a requested {margin_mm:g} mm cranial margin.",
+            "from the inferior end through the most superior slice containing T10.",
 
         "channel_names": {
             "0": "CT"
@@ -1040,11 +999,6 @@ def save_crop_report(
         "original_z_slices",
         "cropped_z_slices",
         "spacing_z_mm",
-        "requested_margin_mm",
-        "requested_margin_voxels",
-        "retained_margin_mm",
-        "retained_margin_voxels",
-        "margin_clipped",
         "reduction_percent",
     ]
 
@@ -1227,11 +1181,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--raw-root", required=True, type=Path)
     parser.add_argument("--spine-root", required=True, type=Path)
-    parser.add_argument("--cranial-margin-mm", type=float, default=DEFAULT_CROP_MARGIN_MM,
-                        help="Margin above T10 in millimeters (default: %(default)g)")
     args = parser.parse_args()
-    if not math.isfinite(args.cranial_margin_mm) or args.cranial_margin_mm < 0:
-        parser.error("--cranial-margin-mm must be finite and nonnegative")
     DATASET910_DIR = args.raw_root / "Dataset910_LumbarTrabecularSeg_FullFOV"
     OUTPUT_DIR = args.raw_root / DATASET_NAME
     require_separate_paths(args.spine_root, OUTPUT_DIR)
@@ -1324,11 +1274,11 @@ def main():
 
             print(
                 "    Myeloma -> "
-                "crop inferior scan through T10 + margin"
+                "crop inferior scan through the most superior T10 slice"
             )
 
             report = (
-                crop_myeloma_case(record, args.cranial_margin_mm)
+                crop_myeloma_case(record)
             )
 
         else:
@@ -1351,7 +1301,7 @@ def main():
         for record in records
     )
 
-    create_dataset_json(num_training_cases, args.cranial_margin_mm)
+    create_dataset_json(num_training_cases)
 
     # =================================================================
     # Copy original split/QC metadata

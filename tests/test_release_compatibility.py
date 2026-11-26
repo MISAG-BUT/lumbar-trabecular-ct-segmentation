@@ -121,18 +121,12 @@ class PreparationTests(unittest.TestCase):
             self.assertEqual(list(index_nifti(out, SPINE_SUFFIX)), ["Myel_052_c"])
             self.assertEqual([file.read_bytes() for file in (trab, spine)], original)
 
-    def test_margin_rounding_clamping_and_zero_override(self):
+    def test_crop_includes_last_t10_slice(self):
         spine = np.zeros((3, 4, 16), dtype=np.uint8)
-        spine[0, 0, 3] = 17
-        self.assertEqual(crop.determine_z_stop_from_t10(spine, 3.0)["z_stop"], 11)
-        self.assertEqual(crop.determine_z_stop_from_t10(spine, 3.0, 0)["z_stop"], 4)
-        bounded = crop.determine_z_stop_from_t10(spine[:, :, :8], 3.0)
-        self.assertEqual(bounded["requested_margin_voxels"], 7)
-        self.assertEqual(bounded["retained_margin_voxels"], 4)
-        self.assertEqual(bounded["retained_margin_mm"], 12)
-        self.assertTrue(bounded["margin_clipped"])
-        with self.assertRaises(ValueError):
-            crop.determine_z_stop_from_t10(spine, 3.0, -1)
+        spine[0, 0, [2, 3]] = 17
+        self.assertEqual(crop.determine_z_stop_from_t10(spine)["z_stop"], 4)
+        spine[0, 0, -1] = 17
+        self.assertEqual(crop.determine_z_stop_from_t10(spine)["z_stop"], 16)
 
     def test_crop_rejects_partial_loss_of_a_label(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -151,7 +145,7 @@ class PreparationTests(unittest.TestCase):
             with patch.object(crop, "get_dataset910_files", return_value=paths[:2]), \
                  patch.object(crop, "get_myeloma_spine_segmentation", return_value=paths[2]):
                 with self.assertRaisesRegex(ValueError, "discard 1 annotated trabecular voxels"):
-                    crop.crop_myeloma_case(record, 20.0)
+                    crop.crop_myeloma_case(record)
 
     def test_mixed_release_preparation_and_nn_unet_folds(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -163,7 +157,8 @@ class PreparationTests(unittest.TestCase):
             affine[:3, 3] = [3, -4, 9]
             image = nib.Nifti1Image(np.arange(np.prod(shape), dtype=np.int16).reshape(shape), affine)
             target_data = np.zeros(shape, dtype=np.uint8)
-            target_data[0, 0, :5] = np.arange(1, 6)
+            target_data[0, 0, :4] = np.arange(1, 5)
+            target_data[1, 0, 3] = 5
             mask = nib.Nifti1Image(target_data, affine)
             spine_data = np.zeros(shape, dtype=np.uint8)
             spine_data[:, :, 3] = 17
@@ -187,8 +182,7 @@ class PreparationTests(unittest.TestCase):
                            "--mm-ct-root", root / "ct", "--trabecular-root", root / "trab",
                            "--raw-root", raw)
                 run_script("create_dataset911_from_dataset910", "--raw-root", raw,
-                           "--spine-root", root / "spine",
-                           *(["--cranial-margin-mm", "20"] if release == "new" else []))
+                           "--spine-root", root / "spine")
                 run_script("create_dataset912_lum_only", "--raw-root", raw)
                 run_script("create_patient_level_splits_910_911", "--raw-root", raw,
                            "--preprocessed-root", pre, "--datasets", "910", "911", "912")
@@ -233,15 +227,14 @@ class PreparationTests(unittest.TestCase):
             cropped_target = nib.load(crop_raw / "labelsTs" / "Myel_052_c.nii.gz")
             np.testing.assert_array_equal(cropped_image.affine, affine)
             np.testing.assert_array_equal(cropped_target.affine, affine)
-            np.testing.assert_array_equal(np.asarray(cropped_image.dataobj), np.asarray(image.dataobj)[:, :, :11])
-            np.testing.assert_array_equal(np.asarray(cropped_target.dataobj), target_data[:, :, :11])
+            np.testing.assert_array_equal(np.asarray(cropped_image.dataobj), np.asarray(image.dataobj)[:, :, :4])
+            np.testing.assert_array_equal(np.asarray(cropped_target.dataobj), target_data[:, :, :4])
             self.assertEqual(np.count_nonzero(cropped_target.dataobj), np.count_nonzero(target_data))
             with (crop_raw / "crop_parameters.csv").open(newline="") as stream:
                 row = next(r for r in csv.DictReader(stream) if r["case_id"] == "Myel_052_c")
-            self.assertEqual(float(row["requested_margin_mm"]), 20)
-            self.assertEqual(float(row["retained_margin_mm"]), 21)
-            self.assertEqual(int(row["retained_margin_voxels"]), 7)
-            self.assertEqual(row["margin_clipped"], "False")
+            self.assertEqual(int(row["z_stop"]), 4)
+            self.assertEqual(int(row["cropped_z_slices"]), 4)
+            self.assertTrue(all("margin" not in name for name in row))
             self.assertEqual({patient_id(f"Myel_052_{letter}") for letter in "abc"}, {"Myel_052"})
 
 

@@ -59,8 +59,8 @@ previously. The revision preserves all other train/test and fold memberships.
 The repository includes the [corrected train/test and five-fold definitions](scripts/data_preparation/definitions).
 The combined variants share the same folds. Dataset912 retains the LumVBCanSeg
 memberships and uses the same 53 test examinations and input geometry as Dataset911.
-For the revision, Dataset911 retains a 20 mm cranial margin above T10 when the
-acquired CT extent allows it. The original submission used a 0 mm setting.
+Dataset911 follows the original methodology and retains the entire most superior
+slice containing T10.
 
 ---
 
