@@ -46,28 +46,11 @@ import numpy as np
 # SETTINGS
 # =====================================================================
 
-SOURCE_DIR = Path(
-    r"F:\TCIA\manifest-1774389300184\MM_NIfTI_Segmentation_release_2"
-)
+import argparse
 
-OUTPUT_DIR = Path(
-    r"F:\BVM_2027_DATA\Spinal-Multiple-Myeloma-SEG"
-)
+from identifiers import CT_SUFFIX, SPINE_SUFFIX, TRABECULAR_SUFFIX, index_nifti, require_separate_paths
 
 
-# CTs must already exist here, for example:
-#
-# Myel_001_konv.nii.gz
-# Myel_012_a_konv.nii.gz
-# Myel_012_b_konv.nii.gz
-
-
-# We mainly need the trabecular segmentation for nnU-Net.
-COPY_SPINE_SEGMENTATION = True
-COPY_TRABECULAR_SEGMENTATION = True
-
-
-# Tolerance for comparison of affine matrices
 AFFINE_ATOL = 1e-3
 AFFINE_RTOL = 1e-5
 
@@ -448,275 +431,34 @@ def align_segmentation_to_ct(
 # PROCESS ONE SEGMENTATION
 # =====================================================================
 
-def process_segmentation(
-        patient_folder,
-        patient_name,
-        segmentation_suffix
-):
-    """
-    Find source segmentation, corresponding output CT and create
-    correctly oriented segmentation.
-    """
-
-    segmentation_name = (
-        patient_name
-        + segmentation_suffix
-    )
-
-    source_seg = (
-        patient_folder
-        / segmentation_name
-    )
-
-    output_seg = (
-        OUTPUT_DIR
-        / segmentation_name
-    )
-
-    ct_file = (
-        OUTPUT_DIR
-        / (
-            patient_name
-            + "_konv.nii.gz"
-        )
-    )
-
-    # -----------------------------------------------------------------
-    # Files
-    # -----------------------------------------------------------------
-
-    if not source_seg.exists():
-
-        logger.warning(
-            "  ✗ Segmentation not found: %s",
-            segmentation_name
-        )
-
-        return False
-
-    if not ct_file.exists():
-
-        logger.error(
-            "  ✗ Corresponding CT not found: %s",
-            ct_file
-        )
-
-        return False
-
-    # -----------------------------------------------------------------
-    # Align and save
-    # -----------------------------------------------------------------
-
-    align_segmentation_to_ct(
-        segmentation_file=source_seg,
-        ct_file=ct_file,
-        output_file=output_seg
-    )
-
-    logger.info(
-        "  ✓ Saved: %s",
-        output_seg.name
-    )
-
-    return True
-
-
-# =====================================================================
-# MAIN
-# =====================================================================
-
-def copy_and_align_segmentations():
-
-    logger.info(
-        "Source: %s",
-        SOURCE_DIR
-    )
-
-    logger.info(
-        "Output: %s",
-        OUTPUT_DIR
-    )
-
-    logger.info("")
-
-    # -----------------------------------------------------------------
-    # Check source
-    # -----------------------------------------------------------------
-
-    if not SOURCE_DIR.exists():
-
-        logger.error(
-            "Source directory not found: %s",
-            SOURCE_DIR
-        )
-
-        return
-
-    OUTPUT_DIR.mkdir(
-        parents=True,
-        exist_ok=True
-    )
-
-    # -----------------------------------------------------------------
-    # Patient folders
-    # -----------------------------------------------------------------
-
-    patient_folders = sorted([
-        folder
-        for folder in SOURCE_DIR.iterdir()
-        if (
-            folder.is_dir()
-            and folder.name.startswith("Myel_")
-        )
-    ])
-
-    logger.info(
-        "Found %d patient/examination folders",
-        len(patient_folders)
-    )
-
-    logger.info("")
-
-    success_count = 0
-    skipped_count = 0
-    error_count = 0
-
-    # -----------------------------------------------------------------
-    # Process
-    # -----------------------------------------------------------------
-
-    for patient_folder in patient_folders:
-
-        patient_name = (
-            patient_folder.name
-        )
-
-        # -------------------------------------------------------------
-        # No segmentation
-        # -------------------------------------------------------------
-
-        if patient_name == "Myel_017":
-
-            logger.info(
-                "Skipping %s "
-                "(no trabecular segmentation)",
-                patient_name
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--ct-root", required=True, type=Path)
+    parser.add_argument("--trabecular-root", required=True, type=Path)
+    parser.add_argument("--spine-root", required=True, type=Path)
+    parser.add_argument("--output", required=True, type=Path)
+    args = parser.parse_args()
+    for source in (args.ct_root, args.trabecular_root, args.spine_root):
+        require_separate_paths(source, args.output)
+    if args.output.exists():
+        raise FileExistsError(args.output)
+    images = index_nifti(args.ct_root, CT_SUFFIX)
+    trabecular = index_nifti(args.trabecular_root, TRABECULAR_SUFFIX, recursive=True)
+    spine = index_nifti(args.spine_root, SPINE_SUFFIX, recursive=True)
+    missing = trabecular.keys() - (images.keys() & spine.keys())
+    if missing:
+        raise ValueError(f"Missing CT or whole-spine mask for {sorted(missing)}")
+    if not trabecular:
+        raise ValueError("No trabecular masks found")
+    args.output.mkdir(parents=True)
+    for case, mask in trabecular.items():
+        for source_mask in (mask, spine[case]):
+            align_segmentation_to_ct(
+                segmentation_file=source_mask,
+                ct_file=images[case],
+                output_file=args.output / source_mask.name,
             )
 
-            skipped_count += 1
-            continue
-
-        logger.info(
-            "=" * 70
-        )
-
-        logger.info(
-            "Processing: %s",
-            patient_name
-        )
-
-        try:
-
-            # ---------------------------------------------------------
-            # Whole spine segmentation
-            # ---------------------------------------------------------
-
-            if COPY_SPINE_SEGMENTATION:
-
-                ok = process_segmentation(
-                    patient_folder=
-                        patient_folder,
-
-                    patient_name=
-                        patient_name,
-
-                    segmentation_suffix=
-                        "_spine_segmentation.nii.gz"
-                )
-
-                if ok:
-                    success_count += 1
-                else:
-                    error_count += 1
-
-            # ---------------------------------------------------------
-            # Trabecular segmentation
-            # ---------------------------------------------------------
-
-            if COPY_TRABECULAR_SEGMENTATION:
-
-                ok = process_segmentation(
-                    patient_folder=
-                        patient_folder,
-
-                    patient_name=
-                        patient_name,
-
-                    segmentation_suffix=
-                        "_trabecular_spine_segmentation.nii.gz"
-                )
-
-                if ok:
-                    success_count += 1
-                else:
-                    error_count += 1
-
-        except Exception as e:
-
-            logger.exception(
-                "Error processing %s: %s",
-                patient_name,
-                e
-            )
-
-            error_count += 1
-
-    # =================================================================
-    # SUMMARY
-    # =================================================================
-
-    logger.info("")
-    logger.info(
-        "=" * 70
-    )
-
-    logger.info(
-        "SUMMARY"
-    )
-
-    logger.info(
-        "=" * 70
-    )
-
-    logger.info(
-        "Successfully processed: %d",
-        success_count
-    )
-
-    logger.info(
-        "Skipped: %d",
-        skipped_count
-    )
-
-    logger.info(
-        "Errors: %d",
-        error_count
-    )
-
-    logger.info(
-        "Output directory: %s",
-        OUTPUT_DIR
-    )
-
-    logger.info(
-        "=" * 70
-    )
-
-
-# =====================================================================
-# ENTRY POINT
-# =====================================================================
 
 if __name__ == "__main__":
-
-    copy_and_align_segmentations()
+    main()

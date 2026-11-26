@@ -79,7 +79,7 @@ LABEL_NAMES = {
 }
 
 TEST_RE = re.compile(
-    r"^pred_(?P<train_ds>910|911)_(?P<arch>nnunet|resencL)_"
+    r"^pred_(?P<train_ds>910|911|912)_(?P<arch>nnunet|resencL)_"
     r"(?P<mode>cv5|foldall)_(?P<input_fov>crop|full)Input$"
 )
 OOF_RE = re.compile(
@@ -139,25 +139,6 @@ def load_case_metadata(dataset_cases_path: Path, qc_missing_path: Path):
             pathological_missing.add((cid, vertebra))
 
     return case_meta, pathological_missing
-
-
-def source_from_case(case_id: str) -> str:
-    """Map case ID to source cohort.
-
-    Current MM cases are expected to begin with 'Myel_'.
-    Everything else is treated as LumVBCanSeg.
-    Edit this function if your LumVBCanSeg naming scheme needs a stricter rule.
-    """
-    return "MM" if case_id.lower().startswith("myel_") else "LumVBCanSeg"
-
-
-def patient_from_case(case_id: str, source: str) -> str:
-    """Collapse MM follow-up suffixes such as Myel_012_a / Myel_012_b."""
-    if source == "MM":
-        m = re.match(r"^(Myel_\d+)(?:_[A-Za-z0-9]+)?$", case_id, flags=re.IGNORECASE)
-        if m:
-            return m.group(1)
-    return case_id
 
 
 def load_label_image(path: Path):
@@ -414,6 +395,7 @@ def evaluate_folder(folder: Path, raw_root: Path, case_meta, pathological_missin
                 "source": source,
                 "split": exp["split"],
                 "architecture": exp["architecture"],
+                "train_dataset_id": exp["train_dataset_id"],
                 "training_fov": exp["training_fov"],
                 "inference_fov": exp["inference_fov"],
                 "model_mode": exp["model_mode"],

@@ -38,19 +38,29 @@ Training and evaluation combine two publicly available CT resources.
 | **Spinal-Multiple-Myeloma-SEG – trabecular extension** | 71 CT examinations from patients with multiple myeloma with expert-validated trabecular compartment annotations. Labels L1–L6 where anatomically present; completely destroyed compartments may be intentionally unlabeled. | [MELBA paper](https://doi.org/10.59275/j.melba.2026-d741) · [Zenodo extension](https://doi.org/10.5281/zenodo.21628233) · [TCIA source dataset](https://doi.org/10.7937/k4qv-hh78) · [Scientific Data paper](https://doi.org/10.1038/s41597-026-08061-x) |
 | **LumVBCanSeg** | 185 lumbar CT examinations with voxel-wise cancellous/trabecular compartment annotations of L1–L5. | [Zenodo](https://doi.org/10.5281/zenodo.8181250) |
 
-The combined cohort contains **256 CT examinations**. Data were split at the patient level into:
+The revised combined cohort has **256 CT examinations**, with **203 for training**
+and **53 for hold-out evaluation**. LumVBCanSeg contributes 148 training and 37
+hold-out examinations. Multiple myeloma contributes 55 training and 16 hold-out
+examinations.
 
-- **204 training examinations**
-- **52 independent test examinations**
-
-Follow-up examinations from the same patient were always kept in the same subset. Five-fold cross-validation was performed only within the 204-examination training subset.
+In the original experiment, the examination released as Myel_081 was assigned to
+training while Myel_052_a and Myel_052_b were assigned to the hold-out cohort.
+The revision identifies Myel_081 as Myel_052_c and places all three examinations
+from patient Myel_052 in the hold-out cohort. This cohort has been evaluated
+previously. The revision preserves all other train/test and fold memberships.
 
 ### nnU-Net dataset IDs
 
 - `Dataset910_LumbarTrabecularSeg_FullFOV` — full field-of-view variant
 - `Dataset911_LumbarTrabecularSeg_LumbarCrop` — lumbar-cropped variant
 
-The patient-level five-fold split is identical for both variants and is provided as `splits_final.json` with the trained-model release.
+- Dataset912_LumbarTrabecularSeg_LumVBCanSegOnly - baseline with LumVBCanSeg-only training
+
+The repository includes the [corrected train/test and five-fold definitions](scripts/data_preparation/definitions).
+The combined variants share the same folds. Dataset912 retains the LumVBCanSeg
+memberships and uses the same 53 test examinations and input geometry as Dataset911.
+For the revision, Dataset911 retains a 20 mm cranial margin above T10 when the
+acquired CT extent allows it. The original submission used a 0 mm setting.
 
 ---
 
@@ -130,13 +140,9 @@ See the [official nnU-Net documentation](https://github.com/MIC-DKFZ/nnUNet/blob
 
 ### 1. Data preparation
 
-```bash
-uv run python scripts/data_preparation/extract_conventional_ct.py
-uv run python scripts/data_preparation/copy_segmentations.py
-uv run python scripts/data_preparation/create_dataset910_for_nnUNet.py
-uv run python scripts/data_preparation/create_dataset911_from_dataset910.py
-uv run python scripts/data_preparation/create_patient_level_splits_910_911.py
-```
+Follow the [data preparation guide](scripts/data_preparation/README.md) for
+source layouts, configurable paths, the identifier correction, and the commands
+for Dataset910, Dataset911, and Dataset912.
 
 ### 2. Training
 
@@ -157,7 +163,7 @@ nnUNetv2_predict \
   -f 0 1 2 3 4
 ```
 
-Inference with the model trained on the complete 204-examination training subset:
+Inference with the model trained on the complete 203-examination combined training subset:
 
 ```bash
 nnUNetv2_predict \
@@ -222,7 +228,7 @@ Pre-trained models will be released on **Zenodo**. The record will contain:
   - standard 3D full-resolution nnU-Net
   - ResEncL
 - `fold_0` to `fold_4` for each configuration
-- `fold_all` trained on the complete 204-examination training subset
+- `fold_all` trained on the complete 203-examination combined training subset
 - `splits_final.json`
 - nnU-Net model metadata (`dataset.json`, `plans.json`, and corresponding configuration files)
 
@@ -230,7 +236,11 @@ Pre-trained models will be released on **Zenodo**. The record will contain:
 
 ---
 
-## Main results
+## Original experiment results
+
+The values below come from the original 204/52 experiment before the patient
+identity correction. Revised performance estimates require retraining and new
+inference.
 
 The primary experiment used the lumbar-cropped input (`Dataset911`).
 
@@ -241,22 +251,20 @@ The primary experiment used the lumbar-cropped input (`Dataset911`).
 | Multiple-myeloma test | nnU-Net | 0.897 ± 0.235 | 5.28 ± 10.01 |
 | Multiple-myeloma test | ResEncL | **0.902 ± 0.237** | **3.60 ± 8.55** |
 
-On the independent multiple-myeloma test set, the paired case-level difference in Dice was not statistically significant (`p_Holm = 0.847`), whereas ResEncL significantly reduced HD95 (`p_Holm = 0.031`).
+On the original multiple-myeloma hold-out, the paired case-level difference in Dice was not statistically significant (`p_Holm = 0.847`), whereas ResEncL significantly reduced HD95 (`p_Holm = 0.031`).
 
 In the field-of-view experiment, ResEncL trained on full-FOV data (`Dataset910`) achieved a mean Dice of **0.913** with both cropped and full-FOV test inputs, with HD95 values of **3.17 mm** and **3.18 mm**, respectively.
 
 ---
 
-## Recommended model
+## Inference options
 
-For general use, we recommend the **ResEncL model trained on the full field of view (`Dataset910`)**.
-
-This configuration showed the most stable performance across input extents and avoided the strong HD95 degradation observed when the crop-trained ResEncL model was applied to full-FOV input.
+In the original experiment, the full-FOV ResEncL model showed the most stable performance across input extents.
 
 Use:
 
 - `fold_0`–`fold_4` ensemble when reproducing the independent-test evaluation setup from the paper
-- `fold_all` when a single model trained on the complete 204-examination training subset is preferred
+- `fold_all` when a single model trained on the complete 203-examination combined training subset is preferred
 
 The models remain research tools and have not been validated for clinical decision-making. Severe vertebral destruction and rare anatomical variants such as L6 remain challenging.
 

@@ -1,24 +1,30 @@
-# Training
+# Training the revised experiment
 
-Training was done with the standard nnU-Net v2 pipeline on a computing cluster,
-without any custom training code, so there are no training scripts in this repository.
+Prepare the raw datasets and install the versioned folds using the
+[data preparation guide](../data_preparation/README.md). Use fresh nnU-Net
+raw, preprocessed, and results roots for this revision. Before planning, verify
+that each raw dataset agrees with its published training inventory. Record the
+nnU-Net version, trainer, plan ID, command line, target spacing and resampling,
+hardware, training duration, and available seeds for each run.
 
-- Datasets: `Dataset910_LumbarTrabecularSeg_FullFOV`, `Dataset911_LumbarTrabecularSeg_LumbarCrop`
-  (created by the scripts in [`../data_preparation`](../data_preparation)).
-- Splits: patient-level 5-fold `splits_final.json`
-  ([`create_patient_level_splits_910_911.py`](../data_preparation/create_patient_level_splits_910_911.py)),
-  identical for both datasets.
-- Configuration: `3d_fullres`, default nnU-Net and ResEncL planners, folds 0-4.
-
-Typical commands:
+The project lock file specifies nnU-Net 2.8.1. Pin the environment used for the
+new experiment. Plan both 3D full-resolution variants using the training data:
 
 ```bash
-nnUNetv2_plan_and_preprocess -d <DATASET_ID> -c 3d_fullres --verify_dataset_integrity
-nnUNetv2_train <DATASET_ID> 3d_fullres <FOLD>                    # standard nnU-Net
-nnUNetv2_train <DATASET_ID> 3d_fullres <FOLD> -p nnUNetResEncUNetLPlans
+nnUNetv2_plan_and_preprocess -d "$DATASET_ID" -c 3d_fullres --verify_dataset_integrity
+nnUNetv2_plan_and_preprocess -d "$DATASET_ID" -c 3d_fullres \
+  -pl nnUNetPlannerResEncL --verify_dataset_integrity
+nnUNetv2_train "$DATASET_ID" 3d_fullres "$FOLD" -tr nnUNetTrainer -p nnUNetPlans
+nnUNetv2_train "$DATASET_ID" 3d_fullres "$FOLD" -tr nnUNetTrainer -p nnUNetResEncUNetLPlans
 ```
 
-Use `<DATASET_ID>` `910` or `911` and run each training command for folds `0`–`4`.
-The ResEncL plan name matches the inference script.
+Train folds 0 through 4 and all for Dataset910 and Dataset911. Train folds 0
+through 4 for Dataset912 for the paired ensemble comparison. Dataset912 has 148
+LumVBCanSeg training examinations and uses the same hold-out input geometry as
+Dataset911. Match the baseline and combined training protocols within each
+architecture. Fit plans and normalization statistics using the respective raw
+training inventory. The commands above use one training-cohort plan per dataset
+and architecture, shared across the folds.
 
-Inference with the trained models: [`../inference`](../inference).
+Use the [inference script](../inference/run_nnunet_inference.sh) for test
+ensembles, cross-FOV experiments, OOF and optional fold_all inference.

@@ -658,6 +658,8 @@ def main():
         raise FileNotFoundError(f"Baseline file not found: {args.baseline}")
 
     new = pd.read_csv(args.metrics)
+    if "train_dataset_id" in new:
+        new = new[new["train_dataset_id"] != 912].copy()
     baseline = pd.read_csv(args.baseline)
 
     out = args.out_dir

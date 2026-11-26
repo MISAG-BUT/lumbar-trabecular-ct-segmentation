@@ -6,13 +6,17 @@ Filters DICOM files by tag 0008.103E containing "konv" pattern.
 Handles multiple follow-up scans (e.g., Myel_12_a, Myel_12_b).
 """
 
-import os
-import shutil
+import argparse
+import csv
 from pathlib import Path
-from typing import List, Tuple, Dict
+from typing import List
 import logging
 import SimpleITK as sitk
 import pydicom
+
+from dicom_inventory import conventional_series
+from identifiers import CT_SUFFIX, patient_id, require_separate_paths
+
 
 # Configure logging
 logging.basicConfig(
@@ -23,15 +27,6 @@ logger = logging.getLogger(__name__)
 
 
 class DICOMProcessor:
-    def __init__(self, source_dir: str, output_dir: str):
-        self.source_dir = Path(source_dir)
-        self.output_dir = Path(output_dir)
-        self.output_dir.mkdir(parents=True, exist_ok=True)
-        
-        self.processed_count = 0
-        self.skipped_count = 0
-        self.error_count = 0
-    
     def dicom_to_nifti_sitk(self, dicom_files: List[Path], output_path: Path, series_desc: str) -> bool:
         """Convert DICOM series to NIfTI using SimpleITK."""
         try:
@@ -101,120 +96,32 @@ class DICOMProcessor:
             logger.error(f"Error in dicom_to_nifti_sitk: {e}")
             return False
     
-    def process_patient_folder(self, patient_folder: Path) -> Tuple[int, int]:
-        """Process a single patient folder (handles both simple and multi-scan cases)."""
-        converted = 0
-        skipped = 0
-        
-        patient_name = patient_folder.name
-        logger.info(f"Processing: {patient_name}")
-        
-        # Collect DICOM files by series description
-        dicom_by_series = {}  # series_description -> list of file paths
-        
-        # Walk through all files in patient folder
-        for root, dirs, files in os.walk(patient_folder):
-            for file in files:
-                file_path = Path(root) / file
-                
-                try:
-                    # Read DICOM metadata
-                    dcm = pydicom.dcmread(str(file_path), stop_before_pixels=True)
-                    
-                    # Check for SeriesDescription tag
-                    if hasattr(dcm, 'SeriesDescription'):
-                        series_desc = str(dcm.SeriesDescription)
-                        
-                        # Filter for conventional CT (_konv)
-                        if '_konv' in series_desc.lower():
-                            if series_desc not in dicom_by_series:
-                                dicom_by_series[series_desc] = []
-                            dicom_by_series[series_desc].append(file_path)
-                
-                except Exception as e:
-                    # Not a DICOM file, skip silently
-                    pass
-        
-        # Convert each series found
-        for series_desc, file_list in sorted(dicom_by_series.items()):
-            try:
-                logger.info(f"  Series: {series_desc} ({len(file_list)} files)")
-                
-                output_filename = f"{series_desc}.nii.gz"
-                output_path = self.output_dir / output_filename
-                
-                if self.dicom_to_nifti_sitk(file_list, output_path, series_desc):
-                    converted += 1
-                    self.processed_count += 1
-                else:
-                    skipped += 1
-                    self.skipped_count += 1
-                    
-            except Exception as e:
-                logger.error(f"Error processing series {series_desc}: {e}")
-                self.error_count += 1
-        
-        if not dicom_by_series:
-            logger.warning(f"  No conventional CT found")
-            skipped += 1
-            self.skipped_count += 1
-        
-        return converted, skipped
-    
-    def run(self) -> None:
-        """Main processing loop."""
-        logger.info(f"Source directory: {self.source_dir}")
-        logger.info(f"Output directory: {self.output_dir}")
-        logger.info(f"Starting extraction of conventional CT DICOM files...\n")
-        
-        if not self.source_dir.exists():
-            logger.error(f"Source directory does not exist: {self.source_dir}")
-            return
-        
-        # Find all patient folders (Myel_XXX, including _a, _b variants)
-        patient_folders = sorted([
-            f for f in self.source_dir.iterdir() 
-            if f.is_dir() and f.name.startswith('Myel_')
-        ])
-        
-        logger.info(f"Found {len(patient_folders)} patient folders")
-        
-        total_converted = 0
-        total_skipped = 0
-        
-        for patient_folder in patient_folders:
-            try:
-                converted, skipped = self.process_patient_folder(patient_folder)
-                total_converted += converted
-                total_skipped += skipped
-            except Exception as e:
-                logger.error(f"Error processing folder {patient_folder.name}: {e}")
-                self.error_count += 1
-        
-        # Print summary
-        logger.info("\n" + "="*60)
-        logger.info("PROCESSING SUMMARY")
-        logger.info("="*60)
-        logger.info(f"Successfully converted: {self.processed_count}")
-        logger.info(f"Skipped: {self.skipped_count}")
-        logger.info(f"Errors: {self.error_count}")
-        logger.info(f"Output directory: {self.output_dir}")
-        logger.info("="*60)
-
-
 def main():
-    # Configuration
-    source_dir = r"F:\TCIA\manifest-1774389300184\Spinal-Multiple-Myeloma-SEG"
-    output_dir = r"F:\BVM_2027_DATA\Spinal-Multiple-Myeloma-SEG"
-    
-    # Verify source exists
-    if not Path(source_dir).exists():
-        logger.error(f"Source directory not found: {source_dir}")
-        return
-    
-    # Create processor and run
-    processor = DICOMProcessor(source_dir, output_dir)
-    processor.run()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", required=True, type=Path)
+    parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--metadata", type=Path, help="TCIA image-data TSV keyed by conventional SeriesInstanceUID")
+    args = parser.parse_args()
+    require_separate_paths(args.source, args.output)
+    if args.output.exists():
+        raise FileExistsError(args.output)
+    indexed, series = conventional_series(args.source, args.metadata)
+    args.output.mkdir(parents=True)
+    processor = DICOMProcessor()
+    provenance = []
+    for case, uid in indexed.items():
+        source_id = series[uid][0][0]
+        files = [path for _, path in series[uid]]
+        output = args.output / f"{source_id}{CT_SUFFIX}"
+        if not processor.dicom_to_nifti_sitk(files, output, source_id):
+            raise RuntimeError(f"Conversion failed: {case} ({source_id})")
+        provenance.append((source_id, case, patient_id(case), uid,
+                           files[0].relative_to(args.source), output.name))
+    with (args.output / "ct_provenance.tsv").open("x", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream, delimiter="\t")
+        writer.writerow(("source_case_id", "case_id", "patient_id", "series_uid",
+                         "first_dicom_path", "nifti_file"))
+        writer.writerows(provenance)
 
 
 if __name__ == "__main__":

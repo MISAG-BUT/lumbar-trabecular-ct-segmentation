@@ -55,7 +55,7 @@ LABEL_NAMES = {
 }
 
 TEST_RE = re.compile(
-    r"^pred_(?P<train_ds>910|911)_(?P<arch>nnunet|resencL)_"
+    r"^pred_(?P<train_ds>910|911|912)_(?P<arch>nnunet|resencL)_"
     r"(?P<mode>cv5|foldall)_(?P<input_fov>crop|full)Input$"
 )
 

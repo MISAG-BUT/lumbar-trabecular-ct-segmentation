@@ -31,6 +31,8 @@ OUTPUT_ROOT="${OUTPUT_ROOT:-$nnUNet_results/predikt_bvm}"
 # ----------------------------------------------------------------------------
 ID_FULL=910
 ID_CROP=911
+ID_BASELINE=912
+NAME_BASELINE="Dataset912_LumbarTrabecularSeg_LumVBCanSegOnly"
 NAME_FULL="Dataset${ID_FULL}_LumbarTrabecularSeg_FullFOV"
 NAME_CROP="Dataset${ID_CROP}_LumbarTrabecularSeg_LumbarCrop"
 
@@ -57,6 +59,7 @@ CV_FOLDS=(0 1 2 3 4)
 # ----------------------------------------------------------------------------
 RUN_MAIN="${RUN_MAIN:-1}"
 RUN_CROSS_FOV="${RUN_CROSS_FOV:-1}"
+RUN_BASELINE="${RUN_BASELINE:-0}"
 RUN_FOLD_ALL="${RUN_FOLD_ALL:-0}"
 RUN_OOF="${RUN_OOF:-1}"
 
@@ -87,7 +90,14 @@ log()  { printf '%s\n' "$*"; }
 err()  { printf 'ERROR: %s\n' "$*" >&2; }
 rule() { printf '%0.s=' {1..78}; printf '\n'; }
 
-dataset_name() { [[ "$1" == "$ID_FULL" ]] && echo "$NAME_FULL" || echo "$NAME_CROP"; }
+dataset_name() {
+    case "$1" in
+        "$ID_FULL") echo "$NAME_FULL" ;;
+        "$ID_CROP") echo "$NAME_CROP" ;;
+        "$ID_BASELINE") echo "$NAME_BASELINE" ;;
+        *) return 1 ;;
+    esac
+}
 plans_for()    { [[ "$1" == "resencL" ]] && echo "$PLANS_RESENC" || echo "$PLANS_STANDARD"; }
 fov_label()    { [[ "$1" == "$ID_FULL" ]] && echo "full" || echo "crop"; }
 
@@ -203,6 +213,14 @@ group_cross_fov() {
     done
 }
 
+group_baseline() {
+    local model
+    for model in $(enabled_models); do
+        run_experiment "$(exp_name "$ID_BASELINE" "$model" cv5 "$ID_CROP")" \
+            "$TEST_IMAGES_CROP" "$ID_BASELINE" "$model" "${CV_FOLDS[@]}"
+    done
+}
+
 # ---- group: fold all (separate folders) -------------------------------------
 group_fold_all() {
     local m ds
@@ -307,6 +325,7 @@ if [[ "$DRY_RUN" != "1" ]] && ! command -v nnUNetv2_predict >/dev/null 2>&1; the
 fi
 
 [[ "$RUN_MAIN" == "1" ]]      && group_main
+[[ "$RUN_BASELINE" == "1" ]]  && group_baseline
 [[ "$RUN_CROSS_FOV" == "1" ]] && group_cross_fov
 [[ "$RUN_FOLD_ALL" == "1" ]]  && group_fold_all
 [[ "$RUN_OOF" == "1" ]]       && group_oof

@@ -18,7 +18,7 @@ LOGIC
 - X and Y dimensions are NOT cropped.
 - Crop boundary is defined using the full-spine segmentation.
 - T10 = label 17.
-- A 20 mm cranial margin above T10 is retained.
+- Retain 20 mm above the superior T10 boundary by default.
 - Everything caudal to that boundary is retained until the end of the scan.
 
 IMPORTANT
@@ -59,6 +59,8 @@ Full-spine labels
 25 = L6, if present
 """
 
+import argparse
+from pathlib import Path
 import os
 import csv
 import json
@@ -73,54 +75,16 @@ import numpy as np
 # SETTINGS
 # =====================================================================
 
-BASE_DIR = r"F:\BVM_2027_DATA"
+from identifiers import SPINE_SUFFIX, canonical_case, index_nifti, require_separate_paths
+from split_definitions import load_assignments, validate_assignments
 
-MYEL_DIR = os.path.join(
-    BASE_DIR,
-    "Spinal-Multiple-Myeloma-SEG"
-)
-
-
-# =====================================================================
-# nnU-Net
-# =====================================================================
-
-NNUNET_RAW = r"E:\nnUNet_v2_MAIN_FILE\nnUNet_raw"
-
-DATASET910_DIR = os.path.join(
-    NNUNET_RAW,
-    "Dataset910_LumbarTrabecularSeg_FullFOV"
-)
-
-TASK_ID = 911
+DATASET_NAME = "Dataset911_LumbarTrabecularSeg_LumbarCrop"
 TASK_NAME = "LumbarTrabecularSeg_LumbarCrop"
 
-DATASET_NAME = f"Dataset{TASK_ID:03d}_{TASK_NAME}"
-
-OUTPUT_DIR = os.path.join(
-    NNUNET_RAW,
-    DATASET_NAME
-)
-
-
-# =====================================================================
-# OUTPUT SETTINGS
-# =====================================================================
-
-# True = delete existing Dataset911 and recreate it.
-# Dataset910 will NOT be modified.
-OVERWRITE_DATASET = True
-
-
-# =====================================================================
-# CROP SETTINGS
-# =====================================================================
-
-# T10 in the full spine segmentation
 T10_LABEL = 17
 
 # Keep additional cranial context above T10.
-CROP_MARGIN_MM = 0.0
+DEFAULT_CROP_MARGIN_MM = 20.0
 
 # If T10 is not present:
 #
@@ -132,31 +96,6 @@ REQUIRE_T10 = True
 
 # =====================================================================
 # OUTPUT FOLDERS
-# =====================================================================
-
-IMAGES_TR = os.path.join(
-    OUTPUT_DIR,
-    "imagesTr"
-)
-
-LABELS_TR = os.path.join(
-    OUTPUT_DIR,
-    "labelsTr"
-)
-
-IMAGES_TS = os.path.join(
-    OUTPUT_DIR,
-    "imagesTs"
-)
-
-LABELS_TS = os.path.join(
-    OUTPUT_DIR,
-    "labelsTs"
-)
-
-
-# =====================================================================
-# BASIC HELPERS
 # =====================================================================
 
 def maybe_mkdir_p(directory):
@@ -432,9 +371,6 @@ def copy_lum_case(record):
         "spacing_z_mm":
             "",
 
-        "margin_voxels":
-            "",
-
         "reduction_percent":
             "",
     }
@@ -444,35 +380,14 @@ def copy_lum_case(record):
 # FIND FULL-SPINE SEGMENTATION
 # =====================================================================
 
-def get_myeloma_spine_segmentation(
-        original_case_id
-):
+def get_myeloma_spine_segmentation(original_case_id):
+    return str(SPINE_MASKS[canonical_case(original_case_id)])
 
-    spine_file = os.path.join(
-        MYEL_DIR,
-        original_case_id +
-        "_spine_segmentation.nii.gz"
-    )
-
-    if not os.path.isfile(
-        spine_file
-    ):
-
-        raise FileNotFoundError(
-            "\nFull spine segmentation not found:\n"
-            f"{spine_file}"
-        )
-
-    return spine_file
-
-
-# =====================================================================
-# DETERMINE CROP BOUNDARY
-# =====================================================================
 
 def determine_z_stop_from_t10(
         spine_data,
-        spacing_z
+        spacing_z,
+        margin_mm=DEFAULT_CROP_MARGIN_MM,
 ):
     """
     spine_data MUST be in RAS orientation.
@@ -588,20 +503,16 @@ def determine_z_stop_from_t10(
     # Margin
     # -------------------------------------------------------------
 
-    margin_voxels = int(
-        math.ceil(
-            CROP_MARGIN_MM /
-            float(spacing_z)
-        )
-    )
+    if not math.isfinite(spacing_z) or spacing_z <= 0:
+        raise ValueError(f"Invalid Z spacing: {spacing_z}")
+    if not math.isfinite(margin_mm) or margin_mm < 0:
+        raise ValueError(f"Invalid cranial margin: {margin_mm}")
 
-    # Python end index is exclusive.
-    z_stop = min(
-        spine_data.shape[2],
-        z_max +
-        margin_voxels +
-        1
-    )
+    # Include the superior T10 slice, then add whole slices up to the end of the scan.
+    available_margin_voxels = spine_data.shape[2] - z_max - 1
+    requested_margin_voxels = math.ceil(margin_mm / spacing_z)
+    retained_margin_voxels = min(available_margin_voxels, requested_margin_voxels)
+    z_stop = z_max + 1 + retained_margin_voxels
 
     return {
 
@@ -617,8 +528,11 @@ def determine_z_stop_from_t10(
         "labels_present":
             labels_present,
 
-        "margin_voxels":
-            margin_voxels,
+        "requested_margin_mm": margin_mm,
+        "requested_margin_voxels": requested_margin_voxels,
+        "retained_margin_voxels": retained_margin_voxels,
+        "retained_margin_mm": retained_margin_voxels * spacing_z,
+        "margin_clipped": retained_margin_voxels < requested_margin_voxels,
     }
 
 
@@ -626,9 +540,7 @@ def determine_z_stop_from_t10(
 # MYELOMA CROP
 # =====================================================================
 
-def crop_myeloma_case(
-        record
-):
+def crop_myeloma_case(record, margin_mm):
 
     case_id = record["case_id"]
 
@@ -767,34 +679,10 @@ def crop_myeloma_case(
     )
 
     # -------------------------------------------------------------
-    # Original target labels, for safety check
-    # -------------------------------------------------------------
-
-    target_data_before = np.asanyarray(
-        target_ras.dataobj
-    )
-
-    target_labels_before = set(
-        np.unique(
-            target_data_before
-        ).astype(int).tolist()
-    )
-
-    target_labels_before.discard(
-        0
-    )
-
-    # -------------------------------------------------------------
-    # Spacing
-    # -------------------------------------------------------------
-
-    spacing = (
-        image_ras.header.get_zooms()[:3]
-    )
-
-    spacing_z = float(
-        spacing[2]
-    )
+    # Read the physical spacing along the canonical slice axis in millimeters.
+    unit = image_ras.header.get_xyzt_units()[0]
+    unit_to_mm = {"unknown": 1.0, "mm": 1.0, "meter": 1000.0, "micron": 0.001}
+    spacing_z = float(image_ras.header.get_zooms()[2]) * unit_to_mm[unit]
 
     # -------------------------------------------------------------
     # Determine superior crop limit
@@ -803,7 +691,8 @@ def crop_myeloma_case(
     crop_info = (
         determine_z_stop_from_t10(
             spine_data,
-            spacing_z
+            spacing_z,
+            margin_mm,
         )
     )
 
@@ -903,40 +792,13 @@ def crop_myeloma_case(
     )
 
     # -------------------------------------------------------------
-    # Check target segmentation labels were not lost
-    # -------------------------------------------------------------
-
-    target_data_after = np.asanyarray(
-        cropped_target.dataobj
-    )
-
-    target_labels_after = set(
-        np.unique(
-            target_data_after
-        ).astype(int).tolist()
-    )
-
-    target_labels_after.discard(
-        0
-    )
-
-    lost_target_labels = (
-        target_labels_before -
-        target_labels_after
-    )
-
-    if lost_target_labels:
-
-        raise RuntimeError(
-            "\n"
-            "====================================================\n"
-            "TARGET LABEL LOST DURING CROP\n"
-            "====================================================\n"
-            f"Case: {case_id}\n"
-            f"Labels before: {sorted(target_labels_before)}\n"
-            f"Labels after:  {sorted(target_labels_after)}\n"
-            f"Lost labels:   {sorted(lost_target_labels)}\n\n"
-            "The crop would remove part of the target segmentation."
+    # A label can survive even when some of its voxels would be discarded.
+    excluded_target = np.asanyarray(target_ras.dataobj[:, :, z_stop:])
+    excluded_voxels = np.count_nonzero(excluded_target)
+    if excluded_voxels:
+        raise ValueError(
+            f"{case_id}: the T10 crop at slice {z_stop} would discard "
+            f"{excluded_voxels} annotated trabecular voxels"
         )
 
     # -------------------------------------------------------------
@@ -1020,9 +882,9 @@ def crop_myeloma_case(
     )
 
     print(
-        f"    margin: "
-        f"{crop_info['margin_voxels']} voxels "
-        f"({CROP_MARGIN_MM:.1f} mm)"
+        f"    Cranial margin: {margin_mm:g} mm requested, "
+        f"{crop_info['retained_margin_mm']:.3f} mm retained "
+        f"({crop_info['retained_margin_voxels']} slices)"
     )
 
     print(
@@ -1054,6 +916,8 @@ def crop_myeloma_case(
         "split":
             split,
 
+        "source_spine_mask": os.path.basename(spine_file),
+
         "crop_applied":
             True,
 
@@ -1075,8 +939,11 @@ def crop_myeloma_case(
         "spacing_z_mm":
             spacing_z,
 
-        "margin_voxels":
-            crop_info["margin_voxels"],
+        "requested_margin_mm": crop_info["requested_margin_mm"],
+        "requested_margin_voxels": crop_info["requested_margin_voxels"],
+        "retained_margin_mm": crop_info["retained_margin_mm"],
+        "retained_margin_voxels": crop_info["retained_margin_voxels"],
+        "margin_clipped": crop_info["margin_clipped"],
 
         "reduction_percent":
             round(
@@ -1090,9 +957,7 @@ def crop_myeloma_case(
 # DATASET.JSON
 # =====================================================================
 
-def create_dataset_json(
-        num_training_cases
-):
+def create_dataset_json(num_training_cases, margin_mm):
 
     dataset_json = {
 
@@ -1103,7 +968,7 @@ def create_dataset_json(
             "Trabecular lumbar vertebra segmentation. "
             "Dataset911 uses the exact same train/test split as Dataset910. "
             "Myeloma CT volumes are cropped in the cranio-caudal direction "
-            "from the inferior end of the scan through T10.",
+            f"from the inferior end through T10 with a requested {margin_mm:g} mm cranial margin.",
 
         "channel_names": {
             "0": "CT"
@@ -1167,6 +1032,7 @@ def save_crop_report(
         "patient_id",
         "source",
         "split",
+        "source_spine_mask",
         "crop_applied",
         "t10_found",
         "crop_start_label",
@@ -1174,7 +1040,11 @@ def save_crop_report(
         "original_z_slices",
         "cropped_z_slices",
         "spacing_z_mm",
-        "margin_voxels",
+        "requested_margin_mm",
+        "requested_margin_voxels",
+        "retained_margin_mm",
+        "retained_margin_voxels",
+        "margin_clipped",
         "reduction_percent",
     ]
 
@@ -1351,98 +1221,36 @@ def verify_output(
 # MAIN
 # =====================================================================
 
-if __name__ == "__main__":
-
-    print()
-    print("=" * 80)
-    print(DATASET_NAME)
-    print("=" * 80)
-
-    print()
-    print(
-        "Source Dataset910:"
+def main():
+    global DATASET910_DIR, OUTPUT_DIR, SPINE_MASKS
+    global IMAGES_TR, LABELS_TR, IMAGES_TS, LABELS_TS
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--raw-root", required=True, type=Path)
+    parser.add_argument("--spine-root", required=True, type=Path)
+    parser.add_argument("--cranial-margin-mm", type=float, default=DEFAULT_CROP_MARGIN_MM,
+                        help="Margin above T10 in millimeters (default: %(default)g)")
+    args = parser.parse_args()
+    if not math.isfinite(args.cranial_margin_mm) or args.cranial_margin_mm < 0:
+        parser.error("--cranial-margin-mm must be finite and nonnegative")
+    DATASET910_DIR = args.raw_root / "Dataset910_LumbarTrabecularSeg_FullFOV"
+    OUTPUT_DIR = args.raw_root / DATASET_NAME
+    require_separate_paths(args.spine_root, OUTPUT_DIR)
+    if any(args.raw_root.glob('Dataset911_*')):
+        raise FileExistsError('Dataset ID 911 is occupied in the raw root')
+    IMAGES_TR, LABELS_TR, IMAGES_TS, LABELS_TS = (
+        OUTPUT_DIR / name for name in ("imagesTr", "labelsTr", "imagesTs", "labelsTs")
     )
-
-    print(
-        DATASET910_DIR
-    )
-
-    print()
-    print(
-        "Myeloma spine segmentations:"
-    )
-
-    print(
-        MYEL_DIR
-    )
-
-    print()
-    print(
-        "Output Dataset911:"
-    )
-
-    print(
-        OUTPUT_DIR
-    )
-
-    # =================================================================
-    # Existing Dataset911
-    # =================================================================
-
-    if os.path.exists(
-        OUTPUT_DIR
-    ):
-
-        if OVERWRITE_DATASET:
-
-            print()
-            print(
-                "Removing existing Dataset911..."
-            )
-
-            shutil.rmtree(
-                OUTPUT_DIR
-            )
-
-        else:
-
-            raise RuntimeError(
-                "\n"
-                "====================================================\n"
-                "DATASET911 ALREADY EXISTS\n"
-                "====================================================\n"
-                f"{OUTPUT_DIR}\n\n"
-                "Set:\n\n"
-                "    OVERWRITE_DATASET = True\n\n"
-                "to recreate Dataset911."
-            )
-
-    # =================================================================
-    # Dataset910 must exist
-    # =================================================================
-
-    if not os.path.isdir(
-        DATASET910_DIR
-    ):
-
-        raise FileNotFoundError(
-            "\nDataset910 not found:\n"
-            f"{DATASET910_DIR}"
-        )
-
-    # =================================================================
-    # Load exact train/test split
-    # =================================================================
-
-    records = (
-        load_dataset910_split()
-    )
-
-    print()
-    print(
-        f"Cases loaded from Dataset910: "
-        f"{len(records)}"
-    )
+    records = load_dataset910_split()
+    for row in records:
+        row.setdefault("original_case_id", row["case_id"])
+    keys = ("case_id", "patient_id", "source", "split")
+    assignments = [{key: row[key] for key in keys} for row in records]
+    if validate_assignments(assignments) != validate_assignments(load_assignments()):
+        raise ValueError("Dataset910 does not match the published revision split")
+    SPINE_MASKS = index_nifti(args.spine_root, SPINE_SUFFIX, recursive=True)
+    missing = {row["case_id"] for row in records if row["source"] == "Myeloma"} - SPINE_MASKS.keys()
+    if missing:
+        raise ValueError(f"Missing whole-spine masks for: {sorted(missing)}")
 
     # =================================================================
     # Create folders
@@ -1520,9 +1328,7 @@ if __name__ == "__main__":
             )
 
             report = (
-                crop_myeloma_case(
-                    record
-                )
+                crop_myeloma_case(record, args.cranial_margin_mm)
             )
 
         else:
@@ -1545,10 +1351,7 @@ if __name__ == "__main__":
         for record in records
     )
 
-    create_dataset_json(
-        num_training_cases=
-            num_training_cases
-    )
+    create_dataset_json(num_training_cases, args.cranial_margin_mm)
 
     # =================================================================
     # Copy original split/QC metadata
@@ -1614,3 +1417,6 @@ if __name__ == "__main__":
         "--verify_dataset_integrity "
         "-np 2"
     )
+
+if __name__ == "__main__":
+    main()

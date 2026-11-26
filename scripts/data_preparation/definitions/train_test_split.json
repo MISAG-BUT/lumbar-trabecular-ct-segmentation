@@ -1,0 +1,1538 @@
+[
+  {
+    "case_id": "Lum_101002964255",
+    "patient_id": "101002964255",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101003613743",
+    "patient_id": "101003613743",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101003854706",
+    "patient_id": "101003854706",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101004102772",
+    "patient_id": "101004102772",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101004124592",
+    "patient_id": "101004124592",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101004148602",
+    "patient_id": "101004148602",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101004187096",
+    "patient_id": "101004187096",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101004253744",
+    "patient_id": "101004253744",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101004304338",
+    "patient_id": "101004304338",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101004306052",
+    "patient_id": "101004306052",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101004353465",
+    "patient_id": "101004353465",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101004374911",
+    "patient_id": "101004374911",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101004448228",
+    "patient_id": "101004448228",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101004457688",
+    "patient_id": "101004457688",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101004491173",
+    "patient_id": "101004491173",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101004509272",
+    "patient_id": "101004509272",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101004511150",
+    "patient_id": "101004511150",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101004533159",
+    "patient_id": "101004533159",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101004556709",
+    "patient_id": "101004556709",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101004599877",
+    "patient_id": "101004599877",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101004625586",
+    "patient_id": "101004625586",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101004639264",
+    "patient_id": "101004639264",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101004639308",
+    "patient_id": "101004639308",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101004639886",
+    "patient_id": "101004639886",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101004645875",
+    "patient_id": "101004645875",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101004647139",
+    "patient_id": "101004647139",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101004671785",
+    "patient_id": "101004671785",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101004752155",
+    "patient_id": "101004752155",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101004777098",
+    "patient_id": "101004777098",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101004847576",
+    "patient_id": "101004847576",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101004880505",
+    "patient_id": "101004880505",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101004891692",
+    "patient_id": "101004891692",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101004935989",
+    "patient_id": "101004935989",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101004936174",
+    "patient_id": "101004936174",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101004975734",
+    "patient_id": "101004975734",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101004977480",
+    "patient_id": "101004977480",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101005021659",
+    "patient_id": "101005021659",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101005056996",
+    "patient_id": "101005056996",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101005099576",
+    "patient_id": "101005099576",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101005127706",
+    "patient_id": "101005127706",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101005138734",
+    "patient_id": "101005138734",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101005165467",
+    "patient_id": "101005165467",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101005169430",
+    "patient_id": "101005169430",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101005169558",
+    "patient_id": "101005169558",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101005189133",
+    "patient_id": "101005189133",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101005197337",
+    "patient_id": "101005197337",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101005260952",
+    "patient_id": "101005260952",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101005277883",
+    "patient_id": "101005277883",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101005312825",
+    "patient_id": "101005312825",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101005365758",
+    "patient_id": "101005365758",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101005438153",
+    "patient_id": "101005438153",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101005461353",
+    "patient_id": "101005461353",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101005461786",
+    "patient_id": "101005461786",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101005475980",
+    "patient_id": "101005475980",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101005528456",
+    "patient_id": "101005528456",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101011983895",
+    "patient_id": "101011983895",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101015218931",
+    "patient_id": "101015218931",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101015362963",
+    "patient_id": "101015362963",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101015415158",
+    "patient_id": "101015415158",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101015472783",
+    "patient_id": "101015472783",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101016032049",
+    "patient_id": "101016032049",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101017031724",
+    "patient_id": "101017031724",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101017038806",
+    "patient_id": "101017038806",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101017039717",
+    "patient_id": "101017039717",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101017204667",
+    "patient_id": "101017204667",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101017760977",
+    "patient_id": "101017760977",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101017817456",
+    "patient_id": "101017817456",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101018185751",
+    "patient_id": "101018185751",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101018219326",
+    "patient_id": "101018219326",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101018259121",
+    "patient_id": "101018259121",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101018324580",
+    "patient_id": "101018324580",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101018326913",
+    "patient_id": "101018326913",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101018358617",
+    "patient_id": "101018358617",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101018413056",
+    "patient_id": "101018413056",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101018549174",
+    "patient_id": "101018549174",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101018784671",
+    "patient_id": "101018784671",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101019018314",
+    "patient_id": "101019018314",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101019028219",
+    "patient_id": "101019028219",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101019040269",
+    "patient_id": "101019040269",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101019057235",
+    "patient_id": "101019057235",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101019067814",
+    "patient_id": "101019067814",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101019072426",
+    "patient_id": "101019072426",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101019107366",
+    "patient_id": "101019107366",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101019192147",
+    "patient_id": "101019192147",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101019210671",
+    "patient_id": "101019210671",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101019226178",
+    "patient_id": "101019226178",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101019249571",
+    "patient_id": "101019249571",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101019335909",
+    "patient_id": "101019335909",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101019367838",
+    "patient_id": "101019367838",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101019396458",
+    "patient_id": "101019396458",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101019446825",
+    "patient_id": "101019446825",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101019528176",
+    "patient_id": "101019528176",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101019569606",
+    "patient_id": "101019569606",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101019577441",
+    "patient_id": "101019577441",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101019619619",
+    "patient_id": "101019619619",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101019653618",
+    "patient_id": "101019653618",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101019661488",
+    "patient_id": "101019661488",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101019672071",
+    "patient_id": "101019672071",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101019692470",
+    "patient_id": "101019692470",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101019710752",
+    "patient_id": "101019710752",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101019711979",
+    "patient_id": "101019711979",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101019756665",
+    "patient_id": "101019756665",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101019787720",
+    "patient_id": "101019787720",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101019822223",
+    "patient_id": "101019822223",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101019846532",
+    "patient_id": "101019846532",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101019872870",
+    "patient_id": "101019872870",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101019880290",
+    "patient_id": "101019880290",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101019883243",
+    "patient_id": "101019883243",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101019909154",
+    "patient_id": "101019909154",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101019922743",
+    "patient_id": "101019922743",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101019928251",
+    "patient_id": "101019928251",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101019928603",
+    "patient_id": "101019928603",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101019978192",
+    "patient_id": "101019978192",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020018112",
+    "patient_id": "101020018112",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020050436",
+    "patient_id": "101020050436",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101020055616",
+    "patient_id": "101020055616",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020080592",
+    "patient_id": "101020080592",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020108337",
+    "patient_id": "101020108337",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020108689",
+    "patient_id": "101020108689",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020158204",
+    "patient_id": "101020158204",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020160181",
+    "patient_id": "101020160181",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020176258",
+    "patient_id": "101020176258",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020216050",
+    "patient_id": "101020216050",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020227647",
+    "patient_id": "101020227647",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020236933",
+    "patient_id": "101020236933",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020244548",
+    "patient_id": "101020244548",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020249945",
+    "patient_id": "101020249945",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020250558",
+    "patient_id": "101020250558",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020251573",
+    "patient_id": "101020251573",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020265980",
+    "patient_id": "101020265980",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101020275211",
+    "patient_id": "101020275211",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020282892",
+    "patient_id": "101020282892",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020288682",
+    "patient_id": "101020288682",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020290424",
+    "patient_id": "101020290424",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020301647",
+    "patient_id": "101020301647",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020322559",
+    "patient_id": "101020322559",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020376668",
+    "patient_id": "101020376668",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020442479",
+    "patient_id": "101020442479",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020450059",
+    "patient_id": "101020450059",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020459756",
+    "patient_id": "101020459756",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101020467401",
+    "patient_id": "101020467401",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020468552",
+    "patient_id": "101020468552",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020469077",
+    "patient_id": "101020469077",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020471003",
+    "patient_id": "101020471003",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101020481373",
+    "patient_id": "101020481373",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020490942",
+    "patient_id": "101020490942",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020492763",
+    "patient_id": "101020492763",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020498513",
+    "patient_id": "101020498513",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020516504",
+    "patient_id": "101020516504",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020517714",
+    "patient_id": "101020517714",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020547545",
+    "patient_id": "101020547545",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101020551128",
+    "patient_id": "101020551128",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101020776462",
+    "patient_id": "101020776462",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020851174",
+    "patient_id": "101020851174",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101020972423",
+    "patient_id": "101020972423",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101021188754",
+    "patient_id": "101021188754",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101021208227",
+    "patient_id": "101021208227",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101021246627",
+    "patient_id": "101021246627",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101021290605",
+    "patient_id": "101021290605",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101021355314",
+    "patient_id": "101021355314",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101021358012",
+    "patient_id": "101021358012",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101021375368",
+    "patient_id": "101021375368",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101021382931",
+    "patient_id": "101021382931",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101021393307",
+    "patient_id": "101021393307",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101021400595",
+    "patient_id": "101021400595",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101021405064",
+    "patient_id": "101021405064",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101021405334",
+    "patient_id": "101021405334",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101021468439",
+    "patient_id": "101021468439",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101021535247",
+    "patient_id": "101021535247",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101021536977",
+    "patient_id": "101021536977",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101021569725",
+    "patient_id": "101021569725",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101021720331",
+    "patient_id": "101021720331",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101021763532",
+    "patient_id": "101021763532",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101021784087",
+    "patient_id": "101021784087",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101021785452",
+    "patient_id": "101021785452",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101021793037",
+    "patient_id": "101021793037",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101021798073",
+    "patient_id": "101021798073",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101021819427",
+    "patient_id": "101021819427",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101021821703",
+    "patient_id": "101021821703",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101021822391",
+    "patient_id": "101021822391",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101021859964",
+    "patient_id": "101021859964",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101021870348",
+    "patient_id": "101021870348",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101021909968",
+    "patient_id": "101021909968",
+    "source": "LumVBCanSeg",
+    "split": "test"
+  },
+  {
+    "case_id": "Lum_101021924506",
+    "patient_id": "101021924506",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Lum_101022041797",
+    "patient_id": "101022041797",
+    "source": "LumVBCanSeg",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_001",
+    "patient_id": "Myel_001",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_002",
+    "patient_id": "Myel_002",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_003",
+    "patient_id": "Myel_003",
+    "source": "Myeloma",
+    "split": "test"
+  },
+  {
+    "case_id": "Myel_004",
+    "patient_id": "Myel_004",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_005",
+    "patient_id": "Myel_005",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_006",
+    "patient_id": "Myel_006",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_007",
+    "patient_id": "Myel_007",
+    "source": "Myeloma",
+    "split": "test"
+  },
+  {
+    "case_id": "Myel_008",
+    "patient_id": "Myel_008",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_009",
+    "patient_id": "Myel_009",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_010",
+    "patient_id": "Myel_010",
+    "source": "Myeloma",
+    "split": "test"
+  },
+  {
+    "case_id": "Myel_011",
+    "patient_id": "Myel_011",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_012_a",
+    "patient_id": "Myel_012",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_012_b",
+    "patient_id": "Myel_012",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_014",
+    "patient_id": "Myel_014",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_015",
+    "patient_id": "Myel_015",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_016",
+    "patient_id": "Myel_016",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_018_a",
+    "patient_id": "Myel_018",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_018_b",
+    "patient_id": "Myel_018",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_019",
+    "patient_id": "Myel_019",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_020",
+    "patient_id": "Myel_020",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_021",
+    "patient_id": "Myel_021",
+    "source": "Myeloma",
+    "split": "test"
+  },
+  {
+    "case_id": "Myel_022",
+    "patient_id": "Myel_022",
+    "source": "Myeloma",
+    "split": "test"
+  },
+  {
+    "case_id": "Myel_023_a",
+    "patient_id": "Myel_023",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_023_b",
+    "patient_id": "Myel_023",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_025",
+    "patient_id": "Myel_025",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_026",
+    "patient_id": "Myel_026",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_027",
+    "patient_id": "Myel_027",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_028",
+    "patient_id": "Myel_028",
+    "source": "Myeloma",
+    "split": "test"
+  },
+  {
+    "case_id": "Myel_029",
+    "patient_id": "Myel_029",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_030",
+    "patient_id": "Myel_030",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_031",
+    "patient_id": "Myel_031",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_033",
+    "patient_id": "Myel_033",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_034",
+    "patient_id": "Myel_034",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_036",
+    "patient_id": "Myel_036",
+    "source": "Myeloma",
+    "split": "test"
+  },
+  {
+    "case_id": "Myel_038",
+    "patient_id": "Myel_038",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_039",
+    "patient_id": "Myel_039",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_040",
+    "patient_id": "Myel_040",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_041",
+    "patient_id": "Myel_041",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_042",
+    "patient_id": "Myel_042",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_043_a",
+    "patient_id": "Myel_043",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_043_b",
+    "patient_id": "Myel_043",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_044",
+    "patient_id": "Myel_044",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_045",
+    "patient_id": "Myel_045",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_046",
+    "patient_id": "Myel_046",
+    "source": "Myeloma",
+    "split": "test"
+  },
+  {
+    "case_id": "Myel_048",
+    "patient_id": "Myel_048",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_050",
+    "patient_id": "Myel_050",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_051",
+    "patient_id": "Myel_051",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_052_a",
+    "patient_id": "Myel_052",
+    "source": "Myeloma",
+    "split": "test"
+  },
+  {
+    "case_id": "Myel_052_b",
+    "patient_id": "Myel_052",
+    "source": "Myeloma",
+    "split": "test"
+  },
+  {
+    "case_id": "Myel_053",
+    "patient_id": "Myel_053",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_054",
+    "patient_id": "Myel_054",
+    "source": "Myeloma",
+    "split": "test"
+  },
+  {
+    "case_id": "Myel_055",
+    "patient_id": "Myel_055",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_056",
+    "patient_id": "Myel_056",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_057",
+    "patient_id": "Myel_057",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_058",
+    "patient_id": "Myel_058",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_060",
+    "patient_id": "Myel_060",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_061",
+    "patient_id": "Myel_061",
+    "source": "Myeloma",
+    "split": "test"
+  },
+  {
+    "case_id": "Myel_062",
+    "patient_id": "Myel_062",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_063",
+    "patient_id": "Myel_063",
+    "source": "Myeloma",
+    "split": "test"
+  },
+  {
+    "case_id": "Myel_064",
+    "patient_id": "Myel_064",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_065",
+    "patient_id": "Myel_065",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_066",
+    "patient_id": "Myel_066",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_067",
+    "patient_id": "Myel_067",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_068",
+    "patient_id": "Myel_068",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_071",
+    "patient_id": "Myel_071",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_072",
+    "patient_id": "Myel_072",
+    "source": "Myeloma",
+    "split": "test"
+  },
+  {
+    "case_id": "Myel_077",
+    "patient_id": "Myel_077",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_078",
+    "patient_id": "Myel_078",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_079",
+    "patient_id": "Myel_079",
+    "source": "Myeloma",
+    "split": "test"
+  },
+  {
+    "case_id": "Myel_080",
+    "patient_id": "Myel_080",
+    "source": "Myeloma",
+    "split": "train"
+  },
+  {
+    "case_id": "Myel_052_c",
+    "patient_id": "Myel_052",
+    "source": "Myeloma",
+    "split": "test"
+  }
+]

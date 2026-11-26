@@ -8,7 +8,6 @@ Create nnU-Net v2 dataset:
 Sources
 -------
 1) LumVBCanSeg
-   F:/BVM_2027_DATA/Task908
 
    Example:
        101002964255.nii.gz
@@ -16,7 +15,6 @@ Sources
 
 
 2) Spinal-Multiple-Myeloma-SEG
-   F:/BVM_2027_DATA/Spinal-Multiple-Myeloma-SEG
 
    Example:
        Myel_001_konv.nii.gz
@@ -35,18 +33,8 @@ Sources
 
 Train/test split
 ----------------
-- approximately 80 % training / 20 % testing
-- split is performed at PATIENT level
-- LumVBCanSeg and Myeloma datasets are split independently
-- follow-ups of the same patient always stay together
-- L6 patients:
-      Myel_021
-      Myel_055
-      Myel_060
+Uses the published revision assignments in definitions/train_test_split.json.
 
-  are explicitly split:
-      2 patients -> training
-      1 patient  -> testing
 
 
 Labels
@@ -87,11 +75,15 @@ nnU-Net is instructed to use:
 """
 
 import os
-import re
 import csv
 import json
 import shutil
-import random
+import argparse
+from pathlib import Path
+
+from identifiers import (CT_SUFFIX, TRABECULAR_SUFFIX, index_nifti, patient_id,
+                         require_separate_paths)
+from split_definitions import apply_assignments, load_assignments
 
 from collections import defaultdict
 
@@ -103,79 +95,9 @@ import numpy as np
 # SETTINGS
 # =====================================================================
 
-BASE_DIR = r"F:\BVM_2027_DATA"
-
-LUM_DIR = os.path.join(
-    BASE_DIR,
-    "LumVBCanSeg/Task908"
-)
-
-MYEL_DIR = os.path.join(
-    BASE_DIR,
-    "Spinal-Multiple-Myeloma-SEG"
-)
-
-
-# =====================================================================
-# nnU-Net output
-# =====================================================================
-
-NNUNET_RAW = r"E:\nnUNet_v2_MAIN_FILE\nnUNet_raw"
-
-TASK_ID = 910
-
+DATASET_NAME = "Dataset910_LumbarTrabecularSeg_FullFOV"
 TASK_NAME = "LumbarTrabecularSeg_FullFOV"
 
-DATASET_NAME = (
-    f"Dataset{TASK_ID:03d}_{TASK_NAME}"
-)
-
-OUTPUT_DIR = os.path.join(
-    NNUNET_RAW,
-    DATASET_NAME
-)
-
-
-# =====================================================================
-# SPLIT SETTINGS
-# =====================================================================
-
-TRAIN_FRACTION = 0.80
-
-# Reproducible random split
-RANDOM_SEED = 42
-
-
-# =====================================================================
-# EXISTING DATASET
-# =====================================================================
-
-# False:
-#     stop if Dataset910 already exists
-#
-# True:
-#     completely delete Dataset910 and recreate it
-#
-OVERWRITE_DATASET = False
-
-
-# =====================================================================
-# L6 PATIENTS
-# =====================================================================
-
-L6_PATIENTS = {
-    "Myel_021",
-    "Myel_055",
-    "Myel_060",
-}
-
-# Exactly one of the three L6 patients goes to test
-N_L6_TEST_PATIENTS = 1
-
-
-# =====================================================================
-# LABEL DEFINITIONS
-# =====================================================================
 
 LABEL_NAMES = {
     0: "background",
@@ -206,33 +128,6 @@ USUAL_LUMBAR_LABELS = {
 
 # =====================================================================
 # OUTPUT FOLDERS
-# =====================================================================
-
-IMAGES_TR = os.path.join(
-    OUTPUT_DIR,
-    "imagesTr"
-)
-
-LABELS_TR = os.path.join(
-    OUTPUT_DIR,
-    "labelsTr"
-)
-
-IMAGES_TS = os.path.join(
-    OUTPUT_DIR,
-    "imagesTs"
-)
-
-# nnU-Net does not require labelsTs for prediction,
-# but we keep them for independent hold-out evaluation.
-LABELS_TS = os.path.join(
-    OUTPUT_DIR,
-    "labelsTs"
-)
-
-
-# =====================================================================
-# BASIC FUNCTIONS
 # =====================================================================
 
 def maybe_mkdir_p(directory):
@@ -355,54 +250,6 @@ def check_same_geometry(
 # MYELOMA PATIENT IDENTIFICATION
 # =====================================================================
 
-def get_myeloma_patient_id(case_id):
-    """
-    Convert a Myeloma examination ID to patient ID.
-
-    Examples
-    --------
-    Myel_001
-        -> Myel_001
-
-    Myel_012_a
-        -> Myel_012
-
-    Myel_012_b
-        -> Myel_012
-
-    Myel_055_a
-        -> Myel_055
-    """
-
-    match = re.match(
-        r"^(Myel_\d+)",
-        case_id,
-        flags=re.IGNORECASE
-    )
-
-    if match is None:
-
-        raise ValueError(
-            "\nCannot determine Myeloma patient ID from:\n"
-            f"{case_id}"
-        )
-
-    patient_id = match.group(1)
-
-    number = patient_id.split("_")[1]
-
-    # Standardized capitalization
-    patient_id = (
-        "Myel_" + number
-    )
-
-    return patient_id
-
-
-# =====================================================================
-# FIND LUMVBCANSEG CASES
-# =====================================================================
-
 def find_lum_cases():
     """
     Find LumVBCanSeg cases.
@@ -520,305 +367,22 @@ def find_lum_cases():
 # =====================================================================
 
 def find_myeloma_cases():
-    """
-    Find Myeloma cases.
+    images = index_nifti(MYEL_DIR, CT_SUFFIX)
+    labels = index_nifti(TRABECULAR_DIR, TRABECULAR_SUFFIX, recursive=True)
+    expected = {row["case_id"] for row in load_assignments() if row["source"] == "Myeloma"}
+    missing = expected - (images.keys() & labels.keys())
+    if missing:
+        raise ValueError(f"Missing CT or trabecular masks for: {sorted(missing)}")
+    unused = images.keys() - expected
+    if unused:
+        print(f"CT outside the published cohort: {', '.join(sorted(unused))}")
+    return [
+        dict(source="Myeloma", original_case_id=image.name.removesuffix(CT_SUFFIX),
+             case_id=case, patient_id=patient_id(case), image=str(image),
+             label=str(labels[case]))
+        for case, image in images.items() if case in expected
+    ]
 
-    Expected CT:
-        Myel_001_konv.nii.gz
-
-    Expected GT:
-        Myel_001_trabecular_spine_segmentation.nii.gz
-
-    Follow-up:
-        Myel_012_a_konv.nii.gz
-        Myel_012_b_konv.nii.gz
-    """
-
-    if not os.path.isdir(
-        MYEL_DIR
-    ):
-
-        raise FileNotFoundError(
-            "\nMyeloma directory not found:\n"
-            f"{MYEL_DIR}"
-        )
-
-    cases = []
-
-    image_suffix = (
-        "_konv.nii.gz"
-    )
-
-    for filename in sorted(
-        os.listdir(MYEL_DIR)
-    ):
-
-        if not filename.endswith(
-            image_suffix
-        ):
-            continue
-
-        original_case_id = (
-            filename[
-                :-len(image_suffix)
-            ]
-        )
-
-        image_file = os.path.join(
-            MYEL_DIR,
-            original_case_id +
-            "_konv.nii.gz"
-        )
-
-        label_file = os.path.join(
-            MYEL_DIR,
-            original_case_id +
-            "_trabecular_spine_segmentation.nii.gz"
-        )
-
-        # ---------------------------------------------------------
-        # Check GT
-        # ---------------------------------------------------------
-
-        if not os.path.isfile(
-            label_file
-        ):
-
-            raise FileNotFoundError(
-                "\nMissing Myeloma segmentation:\n\n"
-                f"Case:\n"
-                f"{original_case_id}\n\n"
-                f"Expected:\n"
-                f"{label_file}"
-            )
-
-        # ---------------------------------------------------------
-        # Patient ID
-        # ---------------------------------------------------------
-
-        patient_id = (
-            get_myeloma_patient_id(
-                original_case_id
-            )
-        )
-
-        # No additional prefix needed because these already
-        # start with Myel_ and cannot collide with Lum_ cases.
-        nnunet_case_id = (
-            original_case_id
-        )
-
-        cases.append({
-
-            "source":
-                "Myeloma",
-
-            "original_case_id":
-                original_case_id,
-
-            "case_id":
-                nnunet_case_id,
-
-            "patient_id":
-                patient_id,
-
-            "image":
-                image_file,
-
-            "label":
-                label_file,
-        })
-
-    if len(cases) == 0:
-
-        raise RuntimeError(
-            "\nNo Myeloma cases were found in:\n"
-            f"{MYEL_DIR}"
-        )
-
-    return cases
-
-
-# =====================================================================
-# GENERIC PATIENT-LEVEL SPLIT
-# =====================================================================
-
-def split_patients(
-        patient_ids,
-        train_fraction=0.8,
-        random_seed=42
-):
-    """
-    Reproducible patient-level train/test split.
-    """
-
-    patient_ids = sorted(
-        set(patient_ids)
-    )
-
-    if len(patient_ids) < 2:
-
-        raise RuntimeError(
-            "At least two patients are required "
-            "for train/test split."
-        )
-
-    rng = random.Random(
-        random_seed
-    )
-
-    rng.shuffle(
-        patient_ids
-    )
-
-    n_train = round(
-        len(patient_ids) *
-        train_fraction
-    )
-
-    # Prevent empty train or test sets
-    n_train = max(
-        1,
-        min(
-            n_train,
-            len(patient_ids) - 1
-        )
-    )
-
-    train_patients = set(
-        patient_ids[:n_train]
-    )
-
-    test_patients = set(
-        patient_ids[n_train:]
-    )
-
-    return (
-        train_patients,
-        test_patients
-    )
-
-
-# =====================================================================
-# MYELOMA SPLIT WITH L6 STRATIFICATION
-# =====================================================================
-
-def split_myeloma_patients(
-        myel_patients
-):
-    """
-    Myeloma split with explicit handling of rare L6 patients.
-
-    L6:
-        Myel_021
-        Myel_055
-        Myel_060
-
-    Desired:
-        2 -> train
-        1 -> test
-    """
-
-    myel_patients = set(
-        myel_patients
-    )
-
-    # -------------------------------------------------------------
-    # Verify L6 patients
-    # -------------------------------------------------------------
-
-    missing_l6 = (
-        L6_PATIENTS -
-        myel_patients
-    )
-
-    if missing_l6:
-
-        raise RuntimeError(
-            "\n"
-            "====================================================\n"
-            "EXPECTED L6 PATIENTS WERE NOT FOUND\n"
-            "====================================================\n"
-            f"{sorted(missing_l6)}\n\n"
-            "Check patient names or update L6_PATIENTS."
-        )
-
-    # -------------------------------------------------------------
-    # Explicit L6 split
-    # -------------------------------------------------------------
-
-    l6_patients = sorted(
-        L6_PATIENTS
-    )
-
-    rng_l6 = random.Random(
-        RANDOM_SEED + 100
-    )
-
-    rng_l6.shuffle(
-        l6_patients
-    )
-
-    l6_test_patients = set(
-        l6_patients[
-            :N_L6_TEST_PATIENTS
-        ]
-    )
-
-    l6_train_patients = set(
-        l6_patients[
-            N_L6_TEST_PATIENTS:
-        ]
-    )
-
-    # -------------------------------------------------------------
-    # Remaining Myeloma patients
-    # -------------------------------------------------------------
-
-    regular_patients = (
-        myel_patients -
-        L6_PATIENTS
-    )
-
-    (
-        regular_train,
-        regular_test
-    ) = split_patients(
-
-        regular_patients,
-
-        train_fraction=
-            TRAIN_FRACTION,
-
-        random_seed=
-            RANDOM_SEED + 1
-    )
-
-    # -------------------------------------------------------------
-    # Combine
-    # -------------------------------------------------------------
-
-    train_patients = (
-        regular_train |
-        l6_train_patients
-    )
-
-    test_patients = (
-        regular_test |
-        l6_test_patients
-    )
-
-    return (
-        train_patients,
-        test_patients,
-        l6_train_patients,
-        l6_test_patients
-    )
-
-
-# =====================================================================
-# QC
-# =====================================================================
 
 def perform_qc(cases):
     """
@@ -887,6 +451,9 @@ def perform_qc(cases):
                 f"All labels:\n{sorted(values)}\n\n"
                 f"Unexpected:\n{sorted(unexpected)}"
             )
+
+        if case["source"] == "LumVBCanSeg" and 6 in values:
+            raise ValueError(f"Unexpected L6 in LumVBCanSeg: {case['case_id']}")
 
         foreground = (
             values -
@@ -1066,6 +633,9 @@ def save_split_json(cases):
 
             "original_case_id":
                 case["original_case_id"],
+
+            "source_image": Path(case["image"]).name,
+            "source_label": Path(case["label"]).name,
 
             "patient_id":
                 case["patient_id"],
@@ -1580,60 +1150,24 @@ def print_statistics(cases):
 # MAIN
 # =====================================================================
 
-if __name__ == "__main__":
-
-    print()
-    print("=" * 80)
-    print(DATASET_NAME)
-    print("=" * 80)
-
-    print()
-    print("LumVBCanSeg:")
-    print(LUM_DIR)
-
-    print()
-    print("Myeloma:")
-    print(MYEL_DIR)
-
-    print()
-    print("Output:")
-    print(OUTPUT_DIR)
-
-    # =================================================================
-    # Protect existing output
-    # =================================================================
-
-    if os.path.exists(
-        OUTPUT_DIR
-    ):
-
-        if OVERWRITE_DATASET:
-
-            print()
-            print(
-                "Removing existing dataset:"
-            )
-
-            print(
-                OUTPUT_DIR
-            )
-
-            shutil.rmtree(
-                OUTPUT_DIR
-            )
-
-        else:
-
-            raise RuntimeError(
-                "\n"
-                "====================================================\n"
-                "OUTPUT DATASET ALREADY EXISTS\n"
-                "====================================================\n"
-                f"{OUTPUT_DIR}\n\n"
-                "Nothing was changed.\n\n"
-                "If you really want to recreate the dataset, set:\n\n"
-                "    OVERWRITE_DATASET = True\n"
-            )
+def main():
+    global LUM_DIR, MYEL_DIR, TRABECULAR_DIR, OUTPUT_DIR
+    global IMAGES_TR, LABELS_TR, IMAGES_TS, LABELS_TS
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--lum-root", required=True, type=Path)
+    parser.add_argument("--mm-ct-root", required=True, type=Path)
+    parser.add_argument("--trabecular-root", required=True, type=Path)
+    parser.add_argument("--raw-root", required=True, type=Path)
+    args = parser.parse_args()
+    LUM_DIR, MYEL_DIR, TRABECULAR_DIR = args.lum_root, args.mm_ct_root, args.trabecular_root
+    OUTPUT_DIR = args.raw_root / DATASET_NAME
+    for source in (LUM_DIR, MYEL_DIR, TRABECULAR_DIR):
+        require_separate_paths(source, OUTPUT_DIR)
+    if any(args.raw_root.glob('Dataset910_*')):
+        raise FileExistsError('Dataset ID 910 is occupied in the raw root')
+    IMAGES_TR, LABELS_TR, IMAGES_TS, LABELS_TS = (
+        OUTPUT_DIR / name for name in ("imagesTr", "labelsTr", "imagesTs", "labelsTs")
+    )
 
     # =================================================================
     # Find source data
@@ -1647,10 +1181,8 @@ if __name__ == "__main__":
         find_myeloma_cases()
     )
 
-    all_cases = (
-        lum_cases +
-        myel_cases
-    )
+    all_cases = lum_cases + myel_cases
+    apply_assignments(all_cases)
 
     print()
     print("=" * 80)
@@ -1790,118 +1322,6 @@ if __name__ == "__main__":
     )
 
     # =================================================================
-    # LumVBCanSeg patient-level split
-    # =================================================================
-
-    (
-        lum_train_patients,
-        lum_test_patients
-    ) = split_patients(
-
-        lum_patients,
-
-        train_fraction=
-            TRAIN_FRACTION,
-
-        random_seed=
-            RANDOM_SEED
-    )
-
-    # =================================================================
-    # Myeloma patient-level split + L6 stratification
-    # =================================================================
-
-    (
-        myel_train_patients,
-        myel_test_patients,
-        l6_train_patients,
-        l6_test_patients
-    ) = split_myeloma_patients(
-        myel_patients
-    )
-
-    print()
-    print("=" * 80)
-    print("L6 SPLIT")
-    print("=" * 80)
-
-    print()
-    print(
-        "L6 TRAIN:"
-    )
-
-    for p in sorted(
-        l6_train_patients
-    ):
-        print(
-            f"  {p}"
-        )
-
-    print()
-    print(
-        "L6 TEST:"
-    )
-
-    for p in sorted(
-        l6_test_patients
-    ):
-        print(
-            f"  {p}"
-        )
-
-    # =================================================================
-    # Assign splits
-    # =================================================================
-
-    for case in lum_cases:
-
-        patient_id = (
-            case["patient_id"]
-        )
-
-        if patient_id in lum_train_patients:
-
-            case["split"] = (
-                "train"
-            )
-
-        elif patient_id in lum_test_patients:
-
-            case["split"] = (
-                "test"
-            )
-
-        else:
-
-            raise RuntimeError(
-                "Lum patient was not assigned:\n"
-                f"{patient_id}"
-            )
-
-    for case in myel_cases:
-
-        patient_id = (
-            case["patient_id"]
-        )
-
-        if patient_id in myel_train_patients:
-
-            case["split"] = (
-                "train"
-            )
-
-        elif patient_id in myel_test_patients:
-
-            case["split"] = (
-                "test"
-            )
-
-        else:
-
-            raise RuntimeError(
-                "Myeloma patient was not assigned:\n"
-                f"{patient_id}"
-            )
 
     # =================================================================
     # CRITICAL CHECK
@@ -2049,3 +1469,6 @@ if __name__ == "__main__":
         "-d 910 "
         "--verify_dataset_integrity"
     )
+
+if __name__ == "__main__":
+    main()

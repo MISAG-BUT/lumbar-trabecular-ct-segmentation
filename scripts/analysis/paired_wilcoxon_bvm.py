@@ -69,6 +69,8 @@ def main():
     args.outdir.mkdir(parents=True, exist_ok=True)
 
     df = pd.read_csv(args.metrics)
+    if "train_dataset_id" in df:
+        df = df[df["train_dataset_id"] != 912].copy()
 
     case_col = pick_col(df, ["case_id", "case", "scan_id"])
     arch_col = pick_col(df, ["architecture", "arch", "model"])

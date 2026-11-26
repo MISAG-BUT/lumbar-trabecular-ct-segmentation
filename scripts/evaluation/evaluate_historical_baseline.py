@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""
+r"""
 Evaluate the historical LumVBCanSeg-only nnU-Net predictions
 against expert-corrected multiple-myeloma trabecular GT masks.
 
@@ -36,6 +36,12 @@ import nibabel as nib
 import numpy as np
 import pandas as pd
 from scipy.ndimage import binary_erosion, distance_transform_edt, generate_binary_structure
+
+
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "data_preparation"))
+from identifiers import index_paths, patient_id
 
 
 DEFAULT_BASE = Path(r"E:\Znaceni_dat\Data")
@@ -277,7 +283,7 @@ def main():
     start = time.perf_counter()
     n_pairs = 0
 
-    for case_dir in case_dirs:
+    for canonical_id, case_dir in index_paths(case_dirs, lambda path: path.name).items():
         case_id = case_dir.name
         if case_id == "Myel_017":
             print("Myel_017: SKIP (no trabecular segmentation)")
@@ -303,7 +309,10 @@ def main():
 
         t0 = time.perf_counter()
         rows = evaluate_case(case_id, pred, gt)
-        all_rows.extend(rows)
+        all_rows.extend(
+            dict(row, case_id=canonical_id, original_case_id=case_id, patient_id=patient_id(canonical_id))
+            for row in rows
+        )
         n_pairs += 1
 
         print(
