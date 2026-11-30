@@ -5,7 +5,9 @@ import json
 import sys
 import tempfile
 import unittest
-from unittest.mock import Mock, patch
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+from unittest.mock import patch
 from pathlib import Path
 
 import nibabel as nib
@@ -13,7 +15,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "inference"))
 from bvm_audit import check_receipt, snapshot
-from run_bvm_pbs_experiment import predict_command, publish, validate_predictions
+from run_bvm_pbs_experiment import predict_command, validate_predictions
+from bvm_publication import publish
 from split_definitions import load_assignments, load_folds
 from validate_bvm_inference import (
     CHECKPOINT, DATASETS, FOLDS, check_raw_manifest, check_segmentation,
@@ -112,14 +115,58 @@ class InferenceTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "stale.*files"):
                 check_receipt(raw, preprocess, receipt, "commit")
 
-    def test_publish_requires_atomic_noreplace(self):
-        libc = Mock()
-        libc.renameat2.return_value = -1
-        with patch("run_bvm_pbs_experiment.ctypes.CDLL", return_value=libc), \
-             patch("run_bvm_pbs_experiment.ctypes.get_errno", return_value=errno.EEXIST):
-            with self.assertRaises(FileExistsError):
-                publish(Path("pending"), Path("already-there"))
-        self.assertEqual(libc.renameat2.call_args.args[-1], 1)
+    def test_publish_falls_back_only_for_unsupported_rename(self):
+        for error in (errno.EINVAL, errno.ENOSYS, errno.EOPNOTSUPP, errno.EACCES):
+            with self.subTest(error=error), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                pending = root / ".jobs" / "attempt" / "publication"
+                pending.mkdir(parents=True)
+                final = root / "pred_final"
+                with patch("bvm_publication.rename_noreplace", side_effect=OSError(error, "failure")), \
+                     patch.object(Path, "symlink_to", autospec=True) as link:
+                    if error == errno.EACCES:
+                        with self.assertRaises(PermissionError):
+                            publish(pending, final)
+                        link.assert_not_called()
+                    else:
+                        self.assertEqual(publish(pending, final), "symlink")
+                        self.assertEqual(root / link.call_args.args[1], pending)
+                        self.assertTrue(link.call_args.kwargs["target_is_directory"])
+
+    def test_fallback_does_not_replace_empty_directory_and_has_one_concurrent_winner(self):
+        # Model atomic entry creation with mkdir, including on Windows
+        # machines that do not grant the test user symlink privileges.
+        def create_entry(path, destination, **_kwargs):
+            path.mkdir()
+            (path / "destination").write_text(destination, encoding="utf-8")
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            pending = [root / name for name in ("first", "second")]
+            for directory in pending:
+                directory.mkdir()
+            final = root / "pred_final"
+            final.mkdir()
+            with patch("bvm_publication.rename_noreplace", side_effect=OSError(errno.EINVAL, "unsupported")), \
+                 patch.object(Path, "symlink_to", new=create_entry):
+                with self.assertRaises(FileExistsError):
+                    publish(pending[0], final)
+                self.assertEqual(list(final.iterdir()), [])
+                final.rmdir()
+                start = Barrier(2)
+                def attempt(directory):
+                    start.wait()
+                    try:
+                        publish(directory, final)
+                    except FileExistsError:
+                        return None
+                    return directory.name
+
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    winners = [name for name in pool.map(attempt, pending) if name is not None]
+                self.assertEqual(len(winners), 1)
+                self.assertEqual((final / "destination").read_text(encoding="utf-8"), winners[0])
+                self.assertTrue(all(directory.is_dir() for directory in pending))
 
     def test_transport_manifest_rejects_changed_or_extra_files(self):
         with tempfile.TemporaryDirectory() as folder:

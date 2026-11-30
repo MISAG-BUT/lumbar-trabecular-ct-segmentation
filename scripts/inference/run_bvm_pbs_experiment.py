@@ -1,7 +1,6 @@
 """Run one reserved BVM experiment in PBS scratch and publish after validation."""
 
 import argparse
-import ctypes
 import json
 import os
 import shutil
@@ -20,6 +19,7 @@ from validate_bvm_inference import (
 
 from bvm_audit import check_receipt
 from bvm_environment import check_environment
+from bvm_publication import publication_probe, publish
 
 STEP_SIZE = "0.5"
 
@@ -52,17 +52,6 @@ def predict_command(images, output, model, folds):
             "-step_size", STEP_SIZE, "-device", "cuda", "-npp", "2", "-nps", "2", "--disable_progress_bar"]
 
 
-def publish(pending, target):
-    # RENAME_NOREPLACE provides an atomic no-clobber guarantee. Fail closed if unsupported.
-    libc = ctypes.CDLL(None, use_errno=True)
-    rename = libc.renameat2
-    rename.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
-    rename.restype = ctypes.c_int
-    if rename(-100, os.fsencode(pending), -100, os.fsencode(target), 1) != 0:
-        error = ctypes.get_errno()
-        raise OSError(error, os.strerror(error), str(target))
-
-
 def run(args):
     audit = check_receipt(args.raw, args.preprocess, args.receipt, args.commit)
     hashes = audit["input_sha256"]
@@ -84,18 +73,8 @@ def run(args):
         split = read_json(splits_file)
         if split != load_folds(load_assignments()) or [len(f["val"]) for f in split] != [42, 40, 41, 40, 40]:
             raise ValueError(f"OOF preprocessing split differs from versioned folds: {splits_file}")
-    with tempfile.TemporaryDirectory(prefix="publication-probe-", dir=args.attempt) as probe:
-        origin, target = Path(probe) / "origin", Path(probe) / "target"
-        origin.mkdir()
-        target.mkdir()
-        try:
-            publish(origin, target)
-        except FileExistsError:
-            pass
-        else:
-            raise RuntimeError("Filesystem replaced an existing publication target")
-        target.rmdir()
-        publish(origin, target)
+    probe_method = publication_probe(args.attempt)
+    print(f"Publication probe passed: {probe_method}", flush=True)
     report = dict(
         experiment=args.experiment, group=group, dataset=int(trained), architecture=architecture,
         source_dataset=int(source), input_fov="full" if source == "910" else "crop",
@@ -172,7 +151,7 @@ def run(args):
                           execution_seconds=round(time.monotonic() - start, 2))
             write_report(pending / "inference_report.json", report)
             write_manifest({path.name: path for path in pending.iterdir()}, pending / "SHA256SUMS")
-            publish(pending, final)
+            report["publication_method"] = publish(pending, final)
             report["status"] = "published"
         except BaseException as exc:
             report.update(status="failed", error=str(exc), execution_seconds=round(time.monotonic() - start, 2))

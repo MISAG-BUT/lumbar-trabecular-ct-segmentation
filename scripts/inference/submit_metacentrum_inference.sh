@@ -95,7 +95,7 @@ for name in "${selection[@]}"; do
     printf '%q ' "${command[@]}" > "$attempt/submission.txt"; printf '\n' >> "$attempt/submission.txt"
     (
         cd -- "$repo"
-        sha256sum scripts/inference/{experiments.tsv,bvm_audit.py,bvm_environment.py,metacentrum_container.sh,metacentrum_paths.sh,metacentrum_inference.pbs,run_bvm_pbs_experiment.py,validate_bvm_inference.py} \
+        sha256sum scripts/inference/{experiments.tsv,bvm_audit.py,bvm_environment.py,bvm_publication.py,metacentrum_container.sh,metacentrum_paths.sh,metacentrum_inference.pbs,run_bvm_pbs_experiment.py,validate_bvm_inference.py} \
             scripts/data_preparation/{identifiers.py,split_definitions.py,create_patient_level_splits_910_911.py} \
             scripts/data_preparation/definitions/*.json
     ) > "$attempt/code.sha256"

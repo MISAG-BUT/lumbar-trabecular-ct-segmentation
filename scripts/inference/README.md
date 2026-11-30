@@ -69,7 +69,11 @@ The CPU audit record binds Git HEAD, raw and preprocessed paths, raw file
 identity and timestamps, preprocessing JSON hashes and SHA-256 for CT staged
 by the GPU jobs. The frontend and workers check freshness without rehashing
 the entire raw collection. The worker checks each staged CT against the CPU
-audit. Re-audit after input or metadata changes. Filesystem identity and
+audit. Re-audit after input or metadata changes, or after a Git commit change.
+The current receipt does not fingerprint the audit's installed libraries or
+hash all validated inputs. Do not edit the commit in an existing receipt.
+To retain audit history, set BVM_AUDIT_RECEIPT to a new commit-specific path
+on the CPU node and on the frontend. Filesystem identity and
 timestamps must be consistent between CPU and GPU nodes.
 
 The wrapper activates venv_BVM2027 inside the approved 26.06 image. It disables
@@ -137,10 +141,22 @@ removing anything. If no job is running, remove only the exact reservation's
 owner file and then its empty directory. Logs survive ordinary failures and
 partial masks are copied on a best-effort basis. A hard kill can lose scratch.
 
-The GPU job tests Linux RENAME_NOREPLACE on the publication filesystem before
-inference. On success it uses that atomic operation to publish the validated
-directory. An existing destination is preserved even if it appears during the
-job. Reports include parameters, checkpoint and input hashes, Git commit,
+Check publication on the actual shared output filesystem before submitting
+another GPU job:
+
+    python3 -B scripts/inference/bvm_publication.py --probe "$OUTPUT_ROOT"
+
+The probe uses a temporary test directory and verifies collision handling and
+visibility of one complete directory. It does not open models or run inference.
+Publication uses Linux RENAME_NOREPLACE when supported. On filesystems that
+reject that operation it atomically creates a relative directory symlink
+pointing to the already complete publication directory under the attempt's
+.jobs path. Both operations preserve existing destinations. Retain the
+referenced attempt directory as long as a published symlink points to it.
+For transfer, follow directory symlinks so Windows receives real directories
+and their contents (for example, rsync --copy-links or tar --dereference).
+
+Reports include parameters, checkpoint and input hashes, Git commit,
 CPU audit identity, GPU and software, timings and empty-mask counts. Export
 time cannot be separated from inference in the CLI and peak memory fields are
 unmeasured. Consult PBS accounting for host memory and pilot GPU monitoring.
