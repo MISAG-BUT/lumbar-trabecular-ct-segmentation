@@ -18,6 +18,7 @@ def check_environment(require_gpu=False):
     for module in ("numpy", "nibabel", "scipy", "nnunetv2.inference.predict_from_raw_data"):
         importlib.import_module(module)
     versions = {name: importlib.metadata.version(name) for name in (*EXPECTED, "nibabel", "numpy", "scipy")}
+    versions["torch"] = torch.__version__
     for name, value in EXPECTED.items():
         if versions[name] != value:
             raise RuntimeError(f"Expected {name} {value}, found {versions[name]}")
