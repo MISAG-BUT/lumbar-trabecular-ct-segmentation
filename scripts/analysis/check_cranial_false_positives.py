@@ -30,6 +30,7 @@ Default paths match the BVM project layout used in the previous evaluation.
 from __future__ import annotations
 
 import argparse
+import os
 import re
 from pathlib import Path
 
@@ -40,7 +41,7 @@ from scipy.ndimage import label as cc_label, generate_binary_structure
 
 
 DEFAULT_PRED_ROOT = Path(r"E:\nnUNet_v2_MAIN_FILE\nnUNet_results\predikt_bvm")
-DEFAULT_RAW_ROOT = Path(r"E:\nnUNet_v2_MAIN_FILE\nnUNet_raw")
+DEFAULT_RAW_ROOT = Path(os.environ.get("nnUNet_raw", "nnUNet_raw"))
 
 DATASET_910 = "Dataset910_LumbarTrabecularSeg_FullFOV"
 DATASET_911 = "Dataset911_LumbarTrabecularSeg_LumbarCrop"

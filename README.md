@@ -152,6 +152,9 @@ See [`scripts/training/`](scripts/training/) for the training commands and notes
 
 ### 3. Inference
 
+For PBS submission, pilot jobs, data validation, and output transfer, see the
+[MetaCentrum inference guide](scripts/inference/README.md).
+
 Five-fold ensemble inference:
 
 ```bash

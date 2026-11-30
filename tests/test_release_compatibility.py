@@ -197,6 +197,11 @@ class PreparationTests(unittest.TestCase):
             legacy_ct = root / "ct" / f"Myel_081{CT_SUFFIX}"
             legacy_ct.rename(root / "ct" / f"Myel_052_c{CT_SUFFIX}")
             new_raw, new_pre = prepare("new")
+            validator = SCRIPTS.parent / "inference" / "validate_bvm_inference.py"
+            subprocess.run([sys.executable, "-B", str(validator), "raw",
+                            "--raw", str(new_raw), "--preprocess", str(new_pre),
+                            "--commit", "fixture", "--receipt", str(root / "audit.json")],
+                           check=True, capture_output=True)
             for old in sorted(old_raw.iterdir()):
                 new = new_raw / old.name
                 a, b = [json.loads((folder / "train_test_split.json").read_text())

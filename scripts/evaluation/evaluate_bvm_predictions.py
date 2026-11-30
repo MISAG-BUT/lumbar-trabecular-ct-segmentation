@@ -51,6 +51,7 @@ Volumes are reported in mL.
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import sys
 import time
@@ -63,7 +64,7 @@ from scipy.ndimage import binary_erosion, distance_transform_edt, generate_binar
 
 
 DEFAULT_PRED_ROOT = Path("/home/nohel/DATA/nnUNet_results/predikt_bvm")
-DEFAULT_RAW_ROOT = Path("/home/nohel/DATA/nnUNet_raw")
+DEFAULT_RAW_ROOT = Path(os.environ.get("nnUNet_raw", "/home/nohel/DATA/nnUNet_raw"))
 DEFAULT_METADATA_DATASET = "Dataset911_LumbarTrabecularSeg_LumbarCrop"
 
 DATASET_910 = "Dataset910_LumbarTrabecularSeg_FullFOV"

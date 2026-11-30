@@ -14,6 +14,7 @@
 #   RUN_FOLD_ALL=1 RUN_CROSS_FOV=0 ./run_nnunet_inference.sh
 # =============================================================================
 set -uo pipefail
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 
 # ----------------------------------------------------------------------------
 # PATHS  (edit these)
@@ -76,7 +77,6 @@ OOF_ON_910="${OOF_ON_910:-0}"
 # ----------------------------------------------------------------------------
 DEVICE="${DEVICE:-cuda}"
 EXTRA_PREDICT_ARGS="${EXTRA_PREDICT_ARGS:-}"   # e.g. "--disable_tta"
-OVERWRITE="${OVERWRITE:-0}"                    # 1 = delete non-empty output folder first
 DRY_RUN="${DRY_RUN:-0}"                        # 1 = do not run nnUNetv2_predict
 PYTHON="${PYTHON:-python3}"
 
@@ -126,13 +126,8 @@ check_input_dir() {
 # prepare_output_dir <dir>
 prepare_output_dir() {
     if [[ -d "$1" && -n "$(ls -A "$1" 2>/dev/null)" ]]; then
-        if [[ "$OVERWRITE" == "1" ]]; then
-            log "OVERWRITE=1 -> removing $1"
-            [[ "$DRY_RUN" == "1" ]] || rm -rf "$1"
-        else
-            err "output folder is not empty (set OVERWRITE=1 to replace): $1"
-            return 1
-        fi
+        err "output folder is not empty: $1"
+        return 1
     fi
     [[ "$DRY_RUN" == "1" ]] || mkdir -p "$1"
     return 0
@@ -141,7 +136,7 @@ prepare_output_dir() {
 # run_predict <in_dir> <out_dir> <model_dataset_id> <model> <folds...>
 run_predict() {
     local in_dir="$1" out_dir="$2" ds_id="$3" model="$4"; shift 4
-    local cmd=(nnUNetv2_predict -i "$in_dir" -o "$out_dir" -d "$ds_id" -c "$CONFIG" -f "$@" -device "$DEVICE")
+    local cmd=(nnUNetv2_predict -i "$in_dir" -o "$out_dir" -d "$ds_id" -c "$CONFIG" -f "$@" -chk "$CHECKPOINT" -device "$DEVICE")
     [[ "$model" == "resencL" ]] && cmd+=(-p "$PLANS_RESENC")
     # shellcheck disable=SC2206
     [[ -n "$EXTRA_PREDICT_ARGS" ]] && cmd+=($EXTRA_PREDICT_ARGS)
@@ -192,33 +187,15 @@ exp_name() { echo "pred_$1_$2_$3_$(fov_label "$4")Input"; }
 test_dir_for() { [[ "$1" == "$ID_FULL" ]] && echo "$TEST_IMAGES_FULL" || echo "$TEST_IMAGES_CROP"; }
 train_dir_for() { [[ "$1" == "$ID_FULL" ]] && echo "$TRAIN_IMAGES_FULL" || echo "$TRAIN_IMAGES_CROP"; }
 
-# ---- group: matched ensemble ------------------------------------------------
-group_main() {
-    local m ds
-    for m in $(enabled_models); do
-        for ds in "$ID_CROP" "$ID_FULL"; do
-            run_experiment "$(exp_name "$ds" "$m" cv5 "$ds")" "$(test_dir_for "$ds")" "$ds" "$m" "${CV_FOLDS[@]}"
-        done
-    done
-}
-
-# ---- group: FOV cross experiment --------------------------------------------
-group_cross_fov() {
-    local m train inp
-    for m in $(enabled_models); do
-        for train in "$ID_CROP" "$ID_FULL"; do
-            inp=$([[ "$train" == "$ID_CROP" ]] && echo "$ID_FULL" || echo "$ID_CROP")
-            run_experiment "$(exp_name "$train" "$m" cv5 "$inp")" "$(test_dir_for "$inp")" "$train" "$m" "${CV_FOLDS[@]}"
-        done
-    done
-}
-
-group_baseline() {
-    local model
-    for model in $(enabled_models); do
-        run_experiment "$(exp_name "$ID_BASELINE" "$model" cv5 "$ID_CROP")" \
-            "$TEST_IMAGES_CROP" "$ID_BASELINE" "$model" "${CV_FOLDS[@]}"
-    done
+# Read the same ensemble registry used by the MetaCentrum runner.
+group_test() {
+    local wanted="$1" group name train model input
+    while IFS=$'\t' read -r group name train model input; do
+        [[ "$group" == "$wanted" ]] || continue
+        [[ "$model" == nnunet && "$RUN_NNUNET" == 1 ||
+           "$model" == resencL && "$RUN_RESENC" == 1 ]] || continue
+        run_experiment "$name" "$(test_dir_for "$input")" "$train" "$model" "${CV_FOLDS[@]}"
+    done < "$SCRIPT_DIR/experiments.tsv"
 }
 
 # ---- group: fold all (separate folders) -------------------------------------
@@ -262,7 +239,9 @@ oof_experiment() {
     local -A seen=()
     for f in "${CV_FOLDS[@]}"; do
         tmp_in="$OUTPUT_ROOT/_tmp_oof_input_${ds}_${model}_fold${f}"
-        [[ "$DRY_RUN" == "1" ]] || { rm -rf "$tmp_in"; mkdir -p "$tmp_in"; }
+        if [[ "$DRY_RUN" != "1" ]]; then
+            tmp_in=$(mktemp -d) || { status="FAIL(scratch)"; break; }
+        fi
 
         local ids=() n_fold=0
         mapfile -t ids < <(val_cases "$splits" "$f")
@@ -278,16 +257,19 @@ oof_experiment() {
         done
         n_expected=$((n_expected + n_fold))
         log "fold $f: $n_fold validation cases"
-        [[ "$status" == "OK" ]] || break
-
-        if ! run_predict "$tmp_in" "$out_dir" "$ds" "$model" "$f"; then status="FAIL(predict)"; break; fi
+        if [[ "$status" == "OK" ]] && ! run_predict "$tmp_in" "$out_dir" "$ds" "$model" "$f"; then
+            status="FAIL(predict)"
+        fi
         if [[ "$DRY_RUN" != "1" ]]; then
             for case_id in "${ids[@]}"; do
                 [[ -z "$case_id" ]] && continue
-                [[ -f "$out_dir/$case_id.nii.gz" ]] || { err "missing prediction: $case_id (fold $f)"; missing=$((missing + 1)); }
+                [[ "$status" != "OK" || -f "$out_dir/$case_id.nii.gz" ]] ||
+                    { err "missing prediction: $case_id (fold $f)"; missing=$((missing + 1)); }
+                [[ ! -L "$tmp_in/${case_id}_0000.nii.gz" ]] || rm -- "$tmp_in/${case_id}_0000.nii.gz"
             done
-            rm -rf "$tmp_in"
+            rmdir -- "$tmp_in"
         fi
+        [[ "$status" == "OK" ]] || break
     done
 
     if [[ "$DRY_RUN" == "1" ]]; then
@@ -316,7 +298,7 @@ log "nnUNet_raw          = $nnUNet_raw"
 log "nnUNet_preprocessed = $nnUNet_preprocessed"
 log "nnUNet_results      = $nnUNet_results"
 log "OUTPUT_ROOT         = $OUTPUT_ROOT"
-log "DRY_RUN=$DRY_RUN OVERWRITE=$OVERWRITE DEVICE=$DEVICE"
+log "DRY_RUN=$DRY_RUN DEVICE=$DEVICE"
 log "groups: MAIN=$RUN_MAIN CROSS_FOV=$RUN_CROSS_FOV FOLD_ALL=$RUN_FOLD_ALL OOF=$RUN_OOF"
 
 if [[ "$DRY_RUN" != "1" ]] && ! command -v nnUNetv2_predict >/dev/null 2>&1; then
@@ -324,9 +306,9 @@ if [[ "$DRY_RUN" != "1" ]] && ! command -v nnUNetv2_predict >/dev/null 2>&1; the
     exit 1
 fi
 
-[[ "$RUN_MAIN" == "1" ]]      && group_main
-[[ "$RUN_BASELINE" == "1" ]]  && group_baseline
-[[ "$RUN_CROSS_FOV" == "1" ]] && group_cross_fov
+[[ "$RUN_MAIN" == "1" ]]      && group_test main
+[[ "$RUN_BASELINE" == "1" ]]  && group_test baseline
+[[ "$RUN_CROSS_FOV" == "1" ]] && group_test cross
 [[ "$RUN_FOLD_ALL" == "1" ]]  && group_fold_all
 [[ "$RUN_OOF" == "1" ]]       && group_oof
 

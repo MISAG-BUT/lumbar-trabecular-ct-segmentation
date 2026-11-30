@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+#PBS -j oe
+set -euo pipefail
+: "${BVM_BASE:?}" "${BVM_REPO:?}" "${BVM_EXPERIMENT:?}" "${BVM_ATTEMPT_ID:?}" "${SCRATCHDIR:?}" "${PBS_JOBID:?}"
+source "$BVM_REPO/scripts/inference/metacentrum_paths.sh"
+output="$OUTPUT_ROOT"
+lock="$output/.jobs/$BVM_EXPERIMENT.active"
+attempt="$output/.jobs/$BVM_EXPERIMENT/$BVM_ATTEMPT_ID"
+[[ $(cat -- "$lock/owner") == "$BVM_ATTEMPT_ID" ]]
+mkdir -- "$attempt/running"
+exec >>"$attempt/job.log" 2>&1
+finish() {
+    local status=$?
+    printf '%s\n' "$status" > "$attempt/exit_status"
+    if [[ -f "$lock/owner" && $(cat -- "$lock/owner") == "$BVM_ATTEMPT_ID" ]]; then
+        rm -- "$lock/owner"
+        rmdir -- "$lock"
+    fi
+}
+trap finish EXIT
+child=''
+trap '[[ -z "$child" ]] || kill -TERM "$child" 2>/dev/null || :; [[ -z "$child" ]] || wait "$child" || :; exit 143' TERM INT
+[[ $(git -C "$BVM_REPO" rev-parse HEAD) == "$BVM_COMMIT" ]]
+(cd -- "$BVM_REPO" && sha256sum --check "$attempt/code.sha256")
+printf 'PBS job %s on %s; scratch %s\n' "$PBS_JOBID" "$(hostname)" "$SCRATCHDIR"
+bash "$BVM_REPO/scripts/inference/metacentrum_container.sh" --gpu run_bvm_pbs_experiment.py \
+    "$BVM_EXPERIMENT" --raw "$nnUNet_raw" --preprocess "$nnUNet_preprocessed" \
+    --models "$nnUNet_results" --output "$output" \
+    --attempt "$attempt" --scratch "$SCRATCHDIR" --commit "$BVM_COMMIT" \
+    --receipt "$BVM_AUDIT_RECEIPT" &
+child=$!
+wait "$child"

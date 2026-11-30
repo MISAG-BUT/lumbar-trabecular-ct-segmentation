@@ -1,0 +1,12 @@
+main	pred_910_nnunet_cv5_fullInput	910	nnunet	910
+main	pred_910_resencL_cv5_fullInput	910	resencL	910
+main	pred_911_nnunet_cv5_cropInput	911	nnunet	911
+main	pred_911_resencL_cv5_cropInput	911	resencL	911
+cross	pred_910_nnunet_cv5_cropInput	910	nnunet	911
+cross	pred_910_resencL_cv5_cropInput	910	resencL	911
+cross	pred_911_nnunet_cv5_fullInput	911	nnunet	910
+cross	pred_911_resencL_cv5_fullInput	911	resencL	910
+baseline	pred_912_nnunet_cv5_cropInput	912	nnunet	911
+baseline	pred_912_resencL_cv5_cropInput	912	resencL	911
+oof	pred_911_nnunet_cv5_oofValidation	911	nnunet	911
+oof	pred_911_resencL_cv5_oofValidation	911	resencL	911
