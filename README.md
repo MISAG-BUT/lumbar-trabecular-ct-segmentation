@@ -208,15 +208,13 @@ DRY_RUN=1 ./scripts/inference/run_nnunet_inference.sh
 
 ### 4. Evaluation and analysis
 
-```bash
-uv run python scripts/evaluation/evaluate_bvm_predictions.py
-uv run python scripts/evaluation/evaluate_historical_baseline.py
-uv run python scripts/analysis/check_cranial_false_positives.py
-uv run python scripts/analysis/paired_wilcoxon_bvm.py
-uv run python scripts/analysis/make_bvm_results_final.py
-```
+Run the revised evaluation from the repository root:
 
-Use `--help` on individual scripts for available arguments.
+    uv run python scripts/analysis/make_bvm_results_final.py --raw-root /path/to/nnUNet_raw --pred-root /path/to/predikt_bvm_final --out-dir /path/to/evaluation
+
+See the [evaluation guide](scripts/evaluation/README.md) for inputs and
+outputs and the [analysis plan](scripts/evaluation/ANALYSIS_PLAN.md) for
+the fixed methodology.
 
 ---
 

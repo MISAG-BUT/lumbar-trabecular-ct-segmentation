@@ -37,7 +37,7 @@ from pathlib import Path
 import nibabel as nib
 import numpy as np
 import pandas as pd
-from scipy.ndimage import label as cc_label, generate_binary_structure
+from scipy.ndimage import label as cc_label, generate_binary_structure, find_objects
 
 
 DEFAULT_PRED_ROOT = Path(r"E:\nnUNet_v2_MAIN_FILE\nnUNet_results\predikt_bvm")
@@ -183,6 +183,12 @@ def analyze_case(
     pred_img, pred, _ = load_seg(pred_path)
     compare_geometry(gt_img, pred_img, case_id, exp["experiment"])
 
+    return analyze_arrays(gt, pred, gt_img.affine, voxel_volume_ml, case_id, exp,
+                          min_component_ml, cranial_margin_mm)
+
+
+def analyze_arrays(gt, pred, affine, voxel_volume_ml, case_id, exp,
+                   min_component_ml=0.5, cranial_margin_mm=2.0):
     gt_l1_mask = gt == 1
     gt_l1_idx = np.argwhere(gt_l1_mask)
 
@@ -200,7 +206,7 @@ def analyze_case(
             "max_disconnected_cranial_distance_mm": np.nan,
         }
 
-    gt_l1_z = world_z_for_voxels(gt_l1_idx, gt_img.affine)
+    gt_l1_z = world_z_for_voxels(gt_l1_idx, affine)
     superior_l1_z = float(gt_l1_z.max())
 
     pred_fg = pred > 0
@@ -219,7 +225,11 @@ def analyze_case(
         }
 
     structure = generate_binary_structure(3, 2)  # 18-connectivity
-    pred_cc, n_pred_cc = cc_label(pred_fg, structure=structure)
+    bounds = tuple(slice(indices[0], indices[-1] + 1)
+                   for axis in range(3)
+                   for indices in [np.flatnonzero(pred_fg.any(axis=tuple(a for a in range(3) if a != axis)))])
+    pred_cc, n_pred_cc = cc_label(pred_fg[bounds], structure=structure)
+    pred, gt_l1_mask = pred[bounds], gt_l1_mask[bounds]
 
     component_rows = []
     n_overlap_gt_l1 = 0
@@ -228,12 +238,13 @@ def analyze_case(
     disconnected_volume_ml = 0.0
     max_disconnected_distance = 0.0
 
-    for component_id in range(1, n_pred_cc + 1):
-        comp_mask = pred_cc == component_id
-        comp_idx = np.argwhere(comp_mask)
-        comp_z = world_z_for_voxels(comp_idx, pred_img.affine)
+    for component_id, region in enumerate(find_objects(pred_cc), 1):
+        comp_mask = pred_cc[region] == component_id
+        offset = [a.start + b.start for a, b in zip(bounds, region)]
+        comp_idx = np.argwhere(comp_mask) + offset
+        comp_z = world_z_for_voxels(comp_idx, affine)
 
-        overlaps_gt_l1 = bool(np.any(comp_mask & gt_l1_mask))
+        overlaps_gt_l1 = bool(np.any(comp_mask & gt_l1_mask[region]))
         if overlaps_gt_l1:
             n_overlap_gt_l1 += 1
 
@@ -249,7 +260,7 @@ def analyze_case(
             cranial_max_distance = 0.0
             cranial_centroid_distance = 0.0
 
-        dominant_name, counts_text, dominant_value = component_label_info(pred, comp_mask)
+        dominant_name, counts_text, dominant_value = component_label_info(pred[region], comp_mask)
         comp_volume_ml = float(comp_mask.sum() * voxel_volume_ml)
 
         if n_cranial_voxels == 0:

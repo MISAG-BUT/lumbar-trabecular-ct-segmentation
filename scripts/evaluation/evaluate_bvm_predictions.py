@@ -1,165 +1,31 @@
-#!/usr/bin/env python3
-"""
-Evaluate BVM 2027 lumbar trabecular segmentation predictions.
-
-Expected current layout
------------------------
-/home/nohel/DATA/nnUNet_results/predikt_bvm/
-    pred_910_nnunet_cv5_fullInput/
-    pred_910_resencL_cv5_fullInput/
-    pred_910_nnunet_cv5_cropInput/
-    pred_910_resencL_cv5_cropInput/
-    pred_911_nnunet_cv5_cropInput/
-    pred_911_resencL_cv5_cropInput/
-    pred_911_nnunet_cv5_fullInput/
-    pred_911_resencL_cv5_fullInput/
-    pred_911_nnunet_cv5_oofValidation/
-    pred_911_resencL_cv5_oofValidation/
-    pred_910_nnunet_foldall_fullInput/
-    pred_910_resencL_foldall_fullInput/
-    pred_911_nnunet_foldall_cropInput/
-    pred_911_resencL_foldall_cropInput/
-
-Ground truth
-------------
-Dataset910 ... labelsTs : FullFOV independent test GT
-Dataset911 ... labelsTs : cropped independent test GT
-Dataset911 ... labelsTr : cropped training GT used for OOF validation
-
-Outputs
--------
-metrics_long.csv
-summary_metrics.csv
-absence_summary.csv
-anatomical_absence_summary.csv
-
-Empty-mask policy
------------------
-GT present, prediction present:
-    Dice and HD95 are calculated.
-GT present, prediction empty:
-    Dice = 0, HD95 = NaN, status = false_negative.
-GT empty, prediction empty:
-    Dice/HD95 = NaN, status = correct_absence.
-GT empty, prediction present:
-    Dice/HD95 = NaN, status = false_positive_absence_case.
-
-HD95 is calculated in millimetres from bidirectional surface distances.
-Volumes are reported in mL.
-"""
-
-from __future__ import annotations
+"""Evaluate the frozen BVM registry against adjudicated reference levels."""
 
 import argparse
-import os
-import re
+import csv
 import sys
-import time
 from pathlib import Path
 
 import nibabel as nib
 import numpy as np
 import pandas as pd
-from scipy.ndimage import binary_erosion, distance_transform_edt, generate_binary_structure
+from scipy.ndimage import binary_erosion, distance_transform_edt, generate_binary_structure, label
+from scipy.spatial import cKDTree
 
-
-DEFAULT_PRED_ROOT = Path("/home/nohel/DATA/nnUNet_results/predikt_bvm")
-DEFAULT_RAW_ROOT = Path(os.environ.get("nnUNet_raw", "/home/nohel/DATA/nnUNet_raw"))
-DEFAULT_METADATA_DATASET = "Dataset911_LumbarTrabecularSeg_LumbarCrop"
-
-DATASET_910 = "Dataset910_LumbarTrabecularSeg_FullFOV"
-DATASET_911 = "Dataset911_LumbarTrabecularSeg_LumbarCrop"
-
-LABEL_NAMES = {
-    1: "L1",
-    2: "L2",
-    3: "L3",
-    4: "L4",
-    5: "L5",
-    6: "L6",
-}
-
-TEST_RE = re.compile(
-    r"^pred_(?P<train_ds>910|911|912)_(?P<arch>nnunet|resencL)_"
-    r"(?P<mode>cv5|foldall)_(?P<input_fov>crop|full)Input$"
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE.parent / "inference"), str(HERE.parent / "analysis")]
+from validate_bvm_inference import (
+    DATASETS, PREDICTION_METADATA, experiments, expected_cases, inventory, load_assignments, require_exact,
 )
-OOF_RE = re.compile(
-    r"^pred_(?P<train_ds>910|911)_(?P<arch>nnunet|resencL)_cv5_oofValidation$"
-)
+from check_cranial_false_positives import analyze_arrays
 
-
-
-def _as_bool(value) -> bool:
-    if isinstance(value, (bool, np.bool_)):
-        return bool(value)
-    if pd.isna(value):
-        return False
-    return str(value).strip().lower() in {"1", "true", "yes", "y"}
-
-
-def load_case_metadata(dataset_cases_path: Path, qc_missing_path: Path):
-    """Load case-level anatomy metadata and pathologically missing labels."""
-    if not dataset_cases_path.is_file():
-        raise FileNotFoundError(f"Missing metadata file: {dataset_cases_path}")
-    if not qc_missing_path.is_file():
-        raise FileNotFoundError(f"Missing QC file: {qc_missing_path}")
-
-    cases = pd.read_csv(dataset_cases_path)
-    missing = pd.read_csv(qc_missing_path)
-
-    required_cases = {"case_id", "patient_id", "source", "split", "has_L6"}
-    required_missing = {"case_id", "missing_labels"}
-    if not required_cases.issubset(cases.columns):
-        raise ValueError(
-            f"{dataset_cases_path} is missing columns: "
-            f"{sorted(required_cases - set(cases.columns))}"
-        )
-    if not required_missing.issubset(missing.columns):
-        raise ValueError(
-            f"{qc_missing_path} is missing columns: "
-            f"{sorted(required_missing - set(missing.columns))}"
-        )
-
-    case_meta = {}
-    for _, r in cases.iterrows():
-        cid = str(r["case_id"])
-        source_raw = str(r["source"])
-        source = "MM" if source_raw.lower() in {"myeloma", "mm"} else "LumVBCanSeg"
-        case_meta[cid] = {
-            "patient_id": str(r["patient_id"]),
-            "source": source,
-            "dataset_split": str(r["split"]).lower(),
-            "has_L6": _as_bool(r["has_L6"]),
-        }
-
-    pathological_missing = set()
-    for _, r in missing.iterrows():
-        cid = str(r["case_id"])
-        labels = str(r["missing_labels"]) if not pd.isna(r["missing_labels"]) else ""
-        for vertebra in [x.strip() for x in labels.split(";") if x.strip()]:
-            pathological_missing.add((cid, vertebra))
-
-    return case_meta, pathological_missing
-
-
-def load_label_image(path: Path):
-    img = nib.load(str(path))
-    data = np.asanyarray(img.dataobj)
-    # nnU-Net segmentations are integer labels. Avoid unnecessary float arrays.
-    if not np.issubdtype(data.dtype, np.integer):
-        data = np.rint(data).astype(np.int16)
-    spacing = tuple(float(x) for x in img.header.get_zooms()[:3])
-    voxel_volume_ml = float(np.prod(spacing)) / 1000.0
-    return img, data, spacing, voxel_volume_ml
-
-
+TOLERANCE = dict(atol=1e-3, rtol=1e-5)
+STRUCTURE = generate_binary_structure(3, 2)
+DEFINITIONS = HERE.parent / "data_preparation" / "definitions"
 def dice_score(gt: np.ndarray, pred: np.ndarray) -> float:
     gt_sum = int(gt.sum())
     pred_sum = int(pred.sum())
-    if gt_sum == 0:
+    if gt_sum + pred_sum == 0:
         return np.nan
-    if pred_sum == 0:
-        return 0.0
     inter = int(np.logical_and(gt, pred).sum())
     return 2.0 * inter / (gt_sum + pred_sum)
 
@@ -178,512 +44,233 @@ def _joint_bbox(gt: np.ndarray, pred: np.ndarray, margin_vox: int = 2):
     of the arrays used by the Euclidean distance transform.
     """
     union = np.logical_or(gt, pred)
-    coords = np.argwhere(union)
-    if coords.size == 0:
-        return tuple(slice(0, s) for s in gt.shape)
-
-    lo = coords.min(axis=0)
-    hi = coords.max(axis=0) + 1
-
+    if not union.any():
+        return tuple(slice(0, 0) for _ in gt.shape)
     slices = []
-    for ax, size in enumerate(gt.shape):
-        start = max(0, int(lo[ax]) - margin_vox)
-        stop = min(size, int(hi[ax]) + margin_vox)
-        slices.append(slice(start, stop))
+    for axis, size in enumerate(gt.shape):
+        present = np.flatnonzero(union.any(axis=tuple(i for i in range(union.ndim) if i != axis)))
+        slices.append(slice(max(0, present[0] - margin_vox),
+                            min(size, present[-1] + 1 + margin_vox)))
     return tuple(slices)
 
 
 def hd95_mm(gt: np.ndarray, pred: np.ndarray, spacing) -> float:
     if not gt.any() or not pred.any():
         return np.nan
-
-    # Major optimization: run surface extraction and distance transforms only
-    # in a tight bounding box around GT ∪ prediction, not over the full CT.
-    bbox = _joint_bbox(gt, pred, margin_vox=2)
-    gt = gt[bbox]
-    pred = pred[bbox]
-
-    gt_surface = surface(gt)
-    pred_surface = surface(pred)
-
-    # Distance to nearest surface voxel in physical units (mm).
-    dt_to_pred = distance_transform_edt(~pred_surface, sampling=spacing)
-    dt_to_gt = distance_transform_edt(~gt_surface, sampling=spacing)
-
-    d_gt_to_pred = dt_to_pred[gt_surface]
-    d_pred_to_gt = dt_to_gt[pred_surface]
-    all_distances = np.concatenate([d_gt_to_pred, d_pred_to_gt])
-
-    if all_distances.size == 0:
-        return 0.0
-    return float(np.percentile(all_distances, 95))
+    box = _joint_bbox(gt, pred, margin_vox=2)
+    gt_surface, pred_surface = surface(gt[box]), surface(pred[box])
+    if gt_surface.size > 3_000_000:
+        # Exact nearest neighbours avoid dense distance maps for distant components.
+        a = np.argwhere(gt_surface) * spacing
+        b = np.argwhere(pred_surface) * spacing
+        distances = np.concatenate([cKDTree(b).query(a)[0], cKDTree(a).query(b)[0]])
+    else:
+        to_pred = distance_transform_edt(~pred_surface, sampling=spacing)[gt_surface]
+        to_gt = distance_transform_edt(~gt_surface, sampling=spacing)[pred_surface]
+        distances = np.concatenate([to_pred, to_gt])
+    return float(np.percentile(distances, 95))
 
 
-def parse_experiment(folder: Path):
-    name = folder.name
-
-    m = TEST_RE.match(name)
-    if m:
-        d = m.groupdict()
-        training_fov = "full" if d["train_ds"] == "910" else "crop"
-        return {
-            "experiment": name,
-            "split": "test",
-            "architecture": d["arch"],
-            "training_fov": training_fov,
-            "inference_fov": d["input_fov"],
-            "model_mode": d["mode"],
-            "train_dataset_id": int(d["train_ds"]),
-        }
-
-    m = OOF_RE.match(name)
-    if m:
-        d = m.groupdict()
-        training_fov = "full" if d["train_ds"] == "910" else "crop"
-        return {
-            "experiment": name,
-            "split": "validation_oof",
-            "architecture": d["arch"],
-            "training_fov": training_fov,
-            # OOF prediction uses the corresponding training dataset input.
-            "inference_fov": training_fov,
-            "model_mode": "oof_cv5",
-            "train_dataset_id": int(d["train_ds"]),
-        }
-
-    return None
+def compare_geometry(gt_img, pred_img, context):
+    if (gt_img.shape != pred_img.shape
+            or not np.allclose(gt_img.affine, pred_img.affine, **TOLERANCE)
+            or not np.allclose(gt_img.header.get_zooms(), pred_img.header.get_zooms(), **TOLERANCE)):
+        raise ValueError(f"{context}: incompatible shape, affine or spacing")
 
 
-def gt_dir_for(exp, raw_root: Path) -> Path:
-    if exp["split"] == "validation_oof":
-        dataset = DATASET_910 if exp["train_dataset_id"] == 910 else DATASET_911
-        return raw_root / dataset / "labelsTr"
-
-    # For test predictions, use GT matching the inference input geometry.
-    if exp["inference_fov"] == "full":
-        return raw_root / DATASET_910 / "labelsTs"
-    return raw_root / DATASET_911 / "labelsTs"
-
-
-def compare_geometry(gt_img, pred_img, case_id: str, experiment: str):
-    if gt_img.shape != pred_img.shape:
-        raise ValueError(
-            f"{experiment} / {case_id}: shape mismatch "
-            f"GT={gt_img.shape}, prediction={pred_img.shape}"
-        )
-
-    # Small floating-point differences are harmless; large differences indicate a geometry problem.
-    if not np.allclose(gt_img.affine, pred_img.affine, atol=1e-3, rtol=1e-5):
-        print(
-            f"WARNING: affine mismatch in {experiment} / {case_id}",
-            file=sys.stderr,
-        )
+def load_mask(path, allowed):
+    image = nib.load(path)
+    data = np.asarray(image.dataobj)
+    if (data.ndim != 3 or not np.isfinite(image.affine).all()
+            or np.linalg.matrix_rank(image.affine[:3, :3]) != 3):
+        raise ValueError(f"{path}: invalid image geometry")
+    spacing = np.asarray(image.header.get_zooms())
+    if not np.all(np.isfinite(spacing) & (spacing > 0)):
+        raise ValueError(f"{path}: invalid spacing")
+    if data.dtype.kind not in "biu":
+        for plane in np.moveaxis(data, 2, 0):
+            if not np.all(np.isfinite(plane) & (np.floor(plane) == plane)):
+                raise ValueError(f"{path}: nonfinite or fractional label")
+    if data.min() < 0 or data.max() > allowed:
+        raise ValueError(f"{path}: labels outside 0–{allowed}")
+    return image, data.astype(np.uint8, copy=False)
 
 
-def evaluate_folder(folder: Path, raw_root: Path, case_meta, pathological_missing):
-    exp = parse_experiment(folder)
-    if exp is None:
+def reference_metadata(records):
+    with (DEFINITIONS / "reference_exceptions.csv").open(newline="", encoding="utf-8") as stream:
+        exceptions = {}
+        for row in csv.DictReader(stream):
+            case = row["case_id"]
+            key = case, int(row["vertebral_level"][1:])
+            if (key in exceptions or records[case]["source"] != "Myeloma"
+                    or row["patient_id"] != records[case]["patient_id"]):
+                raise ValueError(f"Invalid reference override: {key}")
+            exceptions[key] = (row["reference_status"], row["absence_reason"], row["evidence_source"])
+    return exceptions
+
+
+def reference_state(case, level, record, exceptions):
+    if (case, level) in exceptions:
+        return exceptions[case, level]
+    if level <= 5:
+        return "annotated", "", "reference_annotation"
+    if record["source"] == "Myeloma":
+        return "anatomically_absent", "no_L6", "released_annotation_table_and_whole_spine"
+    return "not_evaluable", "L6_outside_annotation_scope", "LumVBCanSeg_annotation_scope"
+
+
+def detection(gt, pred, inter, reference, supported):
+    if not supported:
+        return "unsupported_label"
+    if reference == "not_evaluable":
+        return "not_evaluable"
+    if gt:
+        return "localized" if inter else ("localization_failure" if pred else "complete_fn")
+    if reference == "pathological_absence":
+        return "undesired_prediction" if pred else "correct_absence"
+    return "false_positive_level" if pred else "correct_absence"
+
+
+def component_rows(pred, gt, context, voxel_ml):
+    if not pred.any():
         return []
-
-    gt_dir = gt_dir_for(exp, raw_root)
-    if not gt_dir.is_dir():
-        raise FileNotFoundError(f"GT directory does not exist: {gt_dir}")
-
-    pred_files = sorted(folder.glob("*.nii.gz"))
-    if not pred_files:
-        raise RuntimeError(f"No NIfTI predictions found in {folder}")
-
-    rows = []
-
-    for pred_path in pred_files:
-        case_id = pred_path.name[:-7]  # strip .nii.gz
-        gt_path = gt_dir / f"{case_id}.nii.gz"
-        if not gt_path.is_file():
-            raise FileNotFoundError(
-                f"Missing GT for {exp['experiment']} / {case_id}: {gt_path}"
-            )
-
-        gt_img, gt_arr, spacing, voxel_volume_ml = load_label_image(gt_path)
-        pred_img, pred_arr, _, _ = load_label_image(pred_path)
-        compare_geometry(gt_img, pred_img, case_id, exp["experiment"])
-
-        if case_id not in case_meta:
-            raise KeyError(f"{case_id}: case not found in dataset_cases.csv")
-
-        meta = case_meta[case_id]
-        source = meta["source"]
-        patient_id = meta["patient_id"]
-
-        expected_split = "train" if exp["split"] == "validation_oof" else "test"
-        if meta["dataset_split"] != expected_split:
-            raise ValueError(
-                f"{case_id}: metadata split={meta['dataset_split']}, "
-                f"but experiment requires {expected_split}"
-            )
-
-        unexpected_gt = sorted(set(np.unique(gt_arr).tolist()) - set(range(0, 7)))
-        unexpected_pred = sorted(set(np.unique(pred_arr).tolist()) - set(range(0, 7)))
-        if unexpected_gt:
-            raise ValueError(f"{case_id}: unexpected GT labels {unexpected_gt}")
-        if unexpected_pred:
-            raise ValueError(
-                f"{exp['experiment']} / {case_id}: unexpected prediction labels {unexpected_pred}"
-            )
-
-        for label, vertebra in LABEL_NAMES.items():
-            gt = gt_arr == label
-            pred = pred_arr == label
-            gt_present = bool(gt.any())
-            pred_present = bool(pred.any())
-
-            anatomically_expected = (label <= 5) or (label == 6 and meta["has_L6"])
-            pathologically_absent = (case_id, vertebra) in pathological_missing
-            anatomically_absent = not anatomically_expected
-
-            # QC consistency checks.
-            if pathologically_absent and not anatomically_expected:
-                raise ValueError(
-                    f"{case_id} {vertebra}: marked pathologically absent but "
-                    "not anatomically expected"
-                )
-            if pathologically_absent and gt_present:
-                raise ValueError(
-                    f"{case_id} {vertebra}: marked pathologically absent but GT is present"
-                )
-            if anatomically_absent and gt_present:
-                raise ValueError(
-                    f"{case_id} {vertebra}: GT is present although metadata marks "
-                    "this level anatomically absent"
-                )
-
-            if anatomically_absent:
-                status = (
-                    "anatomically_absent_predicted"
-                    if pred_present
-                    else "anatomically_absent_correct"
-                )
-                dice = np.nan
-                hd95 = np.nan
-            elif pathologically_absent:
-                status = (
-                    "false_positive_pathological_absence"
-                    if pred_present
-                    else "correct_pathological_absence"
-                )
-                dice = np.nan
-                hd95 = np.nan
-            elif gt_present and pred_present:
-                status = "segmented"
-                dice = dice_score(gt, pred)
-                hd95 = hd95_mm(gt, pred, spacing)
-            elif gt_present and not pred_present:
-                status = "false_negative"
-                dice = 0.0
-                hd95 = np.nan
-            else:
-                # Any remaining expected-but-empty GT is not explained by the QC file.
-                raise ValueError(
-                    f"{case_id} {vertebra}: expected vertebral level has empty GT "
-                    "but is not listed in qc_missing_labels.csv"
-                )
-
-            gt_volume_ml = float(gt.sum()) * voxel_volume_ml
-            pred_volume_ml = float(pred.sum()) * voxel_volume_ml
-
-            row = {
-                "case_id": case_id,
-                "patient_id": patient_id,
-                "source": source,
-                "split": exp["split"],
-                "architecture": exp["architecture"],
-                "train_dataset_id": exp["train_dataset_id"],
-                "training_fov": exp["training_fov"],
-                "inference_fov": exp["inference_fov"],
-                "model_mode": exp["model_mode"],
-                "experiment": exp["experiment"],
-                "vertebra": vertebra,
-                "label": label,
-                "dice": dice,
-                "hd95_mm": hd95,
-                "gt_volume_ml": gt_volume_ml,
-                "pred_volume_ml": pred_volume_ml,
-                "gt_present": gt_present,
-                "pred_present": pred_present,
-                "anatomically_expected": anatomically_expected,
-                "anatomically_absent": anatomically_absent,
-                "pathologically_absent": pathologically_absent,
-                "has_L6": meta["has_L6"],
-                "status": status,
-            }
-            rows.append(row)
-
-    return rows
+    box = _joint_bbox(pred, pred, 0)
+    components, n = label(pred[box], structure=STRUCTURE)
+    volumes = np.bincount(components.ravel(), minlength=n + 1)
+    overlapping = set(components[gt[box]]) - {0}
+    return [dict(context, component_id=i, overlaps_reference=i in overlapping,
+                 component_volume_ml=volumes[i] * voxel_ml)
+            for i in range(1, n + 1)]
 
 
-def q25(s):
-    return s.quantile(0.25)
+def measure(gt, pred, image, base, states, max_label, with_components=True):
+    rows, components = [], []
+    spacing = image.header.get_zooms()
+    voxel_ml = abs(np.linalg.det(image.affine[:3, :3])) / 1000
+    box = _joint_bbox(gt != 0, pred != 0, 0)
+    gt, pred = gt[box], pred[box]
+    for level, (reference, reason, evidence) in states.items():
+        g, p = gt == level, pred == level
+        ng, npred = int(g.sum()), int(p.sum())
+        inter = int(np.count_nonzero(g & p))
+        if bool(ng) != (reference == "annotated"):
+            raise ValueError(f"{base['case_id']} L{level}: reference disagrees with adjudication")
+        supported = level <= max_label
+        evaluable = supported and bool(ng)
+        context = dict(base, vertebral_level=f"L{level}", reference_status=reference,
+                       absence_reason=reason, evidence_source=evidence, supported_label=supported)
+        rows.append(dict(context, gt_present=bool(ng), pred_present=bool(npred),
+                         dice=(2 * inter / (ng + npred) if supported and reference != "not_evaluable"
+                               and (ng + npred) else np.nan),
+                         hd95_mm=hd95_mm(g, p, spacing) if evaluable and npred else np.nan,
+                         hd95_status=("unsupported_label" if not supported else
+                                      "reference_absent" if not ng else "complete_fn" if not npred else "defined"),
+                         gt_volume_ml=ng * voxel_ml, pred_volume_ml=npred * voxel_ml,
+                         intersection_volume_ml=inter * voxel_ml,
+                         signed_volume_error_ml=(npred - ng) * voxel_ml,
+                         absolute_volume_error_ml=abs(npred - ng) * voxel_ml,
+                         relative_volume_error=(npred - ng) / ng if ng else np.nan,
+                         detection_status=detection(ng, npred, inter, reference, supported)))
+        if with_components:
+            components.extend(component_rows(p, g, context, voxel_ml))
+    return rows, components
 
 
-def q75(s):
-    return s.quantile(0.75)
+def common_crop(full_img, full, crop_img):
+    orientation = nib.orientations.ornt_transform(nib.io_orientation(full_img.affine),
+                                                  nib.io_orientation(crop_img.affine))
+    reoriented = nib.orientations.apply_orientation(full, orientation)
+    affine = full_img.affine @ nib.orientations.inv_ornt_aff(orientation, full.shape)
+    transform = np.linalg.solve(affine, crop_img.affine)
+    offset = np.rint(transform[:3, 3]).astype(int)
+    end = offset + crop_img.shape
+    if (not np.allclose(transform[:3, :3], np.eye(3), **TOLERANCE)
+            or not np.allclose(transform[:3, 3], offset, atol=1e-3, rtol=0)
+            or np.any(offset < 0) or np.any(end > reoriented.shape)):
+        raise ValueError("No exact orientation and integer crop correspondence")
+    box = tuple(slice(a, b) for a, b in zip(offset, end))
+    return reoriented[box]
 
 
-def build_metric_summary(df: pd.DataFrame) -> pd.DataFrame:
-    # Main metric summary only where GT exists.
-    x = df[df["gt_present"]].copy()
-
-    group_cols = [
-        "experiment",
-        "split",
-        "architecture",
-        "training_fov",
-        "inference_fov",
-        "model_mode",
-        "source",
-    ]
-
-    summary = (
-        x.groupby(group_cols, dropna=False)
-        .agg(
-            n_vertebrae=("dice", "size"),
-            n_false_negative=("status", lambda s: int((s == "false_negative").sum())),
-            dice_mean=("dice", "mean"),
-            dice_std=("dice", "std"),
-            dice_median=("dice", "median"),
-            dice_q25=("dice", q25),
-            dice_q75=("dice", q75),
-            hd95_n=("hd95_mm", lambda s: int(s.notna().sum())),
-            hd95_mean_mm=("hd95_mm", "mean"),
-            hd95_std_mm=("hd95_mm", "std"),
-            hd95_median_mm=("hd95_mm", "median"),
-            hd95_q25_mm=("hd95_mm", q25),
-            hd95_q75_mm=("hd95_mm", q75),
-        )
-        .reset_index()
-    )
-    return summary
-
-
-def build_absence_summary(df: pd.DataFrame) -> pd.DataFrame:
-    """Summarize only pathologically absent trabecular compartments."""
-    x = df[df["pathologically_absent"]].copy()
-
-    group_cols = [
-        "experiment",
-        "split",
-        "architecture",
-        "training_fov",
-        "inference_fov",
-        "model_mode",
-        "source",
-    ]
-
-    if x.empty:
-        return pd.DataFrame(
-            columns=group_cols
-            + [
-                "n_pathologically_absent",
-                "n_correct_absence",
-                "n_false_positive",
-                "false_positive_rate",
-                "false_positive_volume_ml_mean",
-                "false_positive_volume_ml_median",
-            ]
-        )
-
-    out = (
-        x.groupby(group_cols, dropna=False)
-        .agg(
-            n_pathologically_absent=("status", "size"),
-            n_correct_absence=(
-                "status",
-                lambda s: int((s == "correct_pathological_absence").sum()),
-            ),
-            n_false_positive=(
-                "status",
-                lambda s: int((s == "false_positive_pathological_absence").sum()),
-            ),
-            false_positive_volume_ml_mean=(
-                "pred_volume_ml",
-                lambda s: float(s[s > 0].mean()) if (s > 0).any() else 0.0,
-            ),
-            false_positive_volume_ml_median=(
-                "pred_volume_ml",
-                lambda s: float(s[s > 0].median()) if (s > 0).any() else 0.0,
-            ),
-        )
-        .reset_index()
-    )
-    out["false_positive_rate"] = (
-        out["n_false_positive"] / out["n_pathologically_absent"]
-    )
-    return out
-
-
-def build_anatomical_absence_summary(df: pd.DataFrame) -> pd.DataFrame:
-    """Optional QC summary for anatomically absent levels (mainly non-L6 anatomy)."""
-    x = df[df["anatomically_absent"]].copy()
-
-    group_cols = [
-        "experiment",
-        "split",
-        "architecture",
-        "training_fov",
-        "inference_fov",
-        "model_mode",
-        "source",
-    ]
-
-    if x.empty:
-        return pd.DataFrame()
-
-    out = (
-        x.groupby(group_cols, dropna=False)
-        .agg(
-            n_anatomically_absent=("status", "size"),
-            n_correct=(
-                "status",
-                lambda s: int((s == "anatomically_absent_correct").sum()),
-            ),
-            n_predicted=(
-                "status",
-                lambda s: int((s == "anatomically_absent_predicted").sum()),
-            ),
-            predicted_volume_ml_mean=(
-                "pred_volume_ml",
-                lambda s: float(s[s > 0].mean()) if (s > 0).any() else 0.0,
-            ),
-        )
-        .reset_index()
-    )
-    out["prediction_rate"] = out["n_predicted"] / out["n_anatomically_absent"]
-    return out
+def evaluate(raw, predictions, output):
+    registry = experiments()
+    records = {r["case_id"]: r for r in load_assignments()}
+    exceptions = reference_metadata(records)
+    require_exact({p.name for p in predictions.glob("pred_*") if p.is_dir()}, set(registry), str(predictions))
+    selections = {}
+    references = {}
+    for exp, (group, trained, arch, source) in registry.items():
+        split = "train" if group == "oof" else "test"
+        cases = expected_cases(source, split)
+        folder = predictions / exp
+        inventory(folder, cases, ".nii.gz", PREDICTION_METADATA | {"SHA256SUMS", "inference_report.json"})
+        files = {case: folder / f"{case}.nii.gz" for case in cases}
+        for case, path in files.items():
+            selections.setdefault((split, case), []).append((exp, trained, arch, source, group, path))
+            references[source, split] = cases
+    for (source, split), cases in references.items():
+        folder = raw / DATASETS[source] / ("labelsTr" if split == "train" else "labelsTs")
+        inventory(folder, cases, ".nii.gz")
+    metrics, components, crop, crop_status, cranial, cranial_cases = [], [], [], [], [], []
+    for index, ((split, case), jobs) in enumerate(sorted(selections.items()), 1):
+        record = records[case]
+        states = {i: reference_state(case, i, record, exceptions) for i in range(1, 7)}
+        refs = {source: load_mask(raw / DATASETS[source] /
+                                 ("labelsTr" if split == "train" else "labelsTs") / f"{case}.nii.gz", 6)
+                for source in {job[3] for job in jobs}}
+        common = False
+        if split == "test" and record["source"] == "Myeloma" and {"910", "911"} <= refs.keys():
+            full_img, full = refs["910"]
+            crop_img, gt_crop = refs["911"]
+            try:
+                if not np.array_equal(common_crop(full_img, full, crop_img), gt_crop):
+                    raise ValueError("Projected full reference differs from crop reference")
+                common = True
+                crop_status.append(dict(case_id=case, status="matched", reason=""))
+            except ValueError as exc:
+                crop_status.append(dict(case_id=case, status="excluded", reason=str(exc)))
+        for exp, trained, arch, source, group, path in jobs:
+            image, gt = refs[source]
+            max_label = 5 if trained == "912" else 6
+            pred_img, pred = load_mask(path, max_label)
+            compare_geometry(image, pred_img, exp + "/" + case)
+            base = dict(experiment=exp, experiment_group=group, train_dataset_id=int(trained),
+                        architecture=arch, training_fov="full" if trained == "910" else "crop",
+                        inference_fov="full" if source == "910" else "crop",
+                        split="validation_oof" if split == "train" else split,
+                        source="MM" if record["source"] == "Myeloma" else record["source"],
+                        case_id=case, patient_id=record["patient_id"])
+            rows, comps = measure(gt, pred, image, base, states, max_label)
+            metrics.extend(rows)
+            components.extend(comps)
+            cr, cr_case = analyze_arrays(gt, pred, image.affine, abs(np.linalg.det(image.affine[:3, :3])) / 1000,
+                                        case, dict(base))
+            cranial.extend(cr)
+            cranial_cases.append(cr_case)
+            if common and trained != "912":
+                restricted = common_crop(image, pred, crop_img) if source == "910" else pred
+                outside = (np.count_nonzero(pred) - np.count_nonzero(restricted)) * abs(np.linalg.det(image.affine[:3, :3])) / 1000
+                crop_rows, _ = measure(gt_crop, restricted, crop_img, base, states, max_label, False)
+                for row in crop_rows:
+                    row["outside_crop_foreground_ml"] = outside if source == "910" else np.nan
+                crop.extend(crop_rows)
+        if index % 10 == 0 or index == len(selections):
+            print(f"Validated and evaluated {index}/{len(selections)}: {case}", flush=True)
+    for name, rows in (("metrics_long", metrics), ("label_components", components),
+                       ("common_crop_metrics", crop), ("common_crop_validation", crop_status),
+                       ("cranial_components", cranial), ("cranial_cases", cranial_cases)):
+        pd.DataFrame(rows).to_csv(output / f"{name}.csv", index=False)
+    return {"experiments": len(registry), "segmentations": sum(map(len, selections.values())),
+            "geometry_and_inventory": "passed", "common_crop_matched": sum(r["status"] == "matched" for r in crop_status)}
 
 
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "--pred-root",
-        type=Path,
-        default=DEFAULT_PRED_ROOT,
-        help=f"Prediction root (default: {DEFAULT_PRED_ROOT})",
-    )
-    parser.add_argument(
-        "--raw-root",
-        type=Path,
-        default=DEFAULT_RAW_ROOT,
-        help=f"nnUNet_raw root (default: {DEFAULT_RAW_ROOT})",
-    )
-    parser.add_argument(
-        "--out-dir",
-        type=Path,
-        default=None,
-        help="Output directory (default: <pred-root>/evaluation)",
-    )
-    parser.add_argument(
-        "--dataset-cases",
-        type=Path,
-        default=None,
-        help=(
-            "Path to dataset_cases.csv "
-            "(default: <raw-root>/Dataset911.../dataset_cases.csv)"
-        ),
-    )
-    parser.add_argument(
-        "--qc-missing",
-        type=Path,
-        default=None,
-        help=(
-            "Path to qc_missing_labels.csv "
-            "(default: <raw-root>/Dataset911.../qc_missing_labels.csv)"
-        ),
-    )
+    parser = argparse.ArgumentParser(description=__doc__)
+    for argument in ("raw-root", "pred-root", "out-dir"):
+        parser.add_argument(f"--{argument}", required=True, type=Path)
     args = parser.parse_args()
-
-    pred_root = args.pred_root
-    raw_root = args.raw_root
-    out_dir = args.out_dir or pred_root / "evaluation"
-    metadata_dir = raw_root / DEFAULT_METADATA_DATASET
-    dataset_cases_path = args.dataset_cases or metadata_dir / "dataset_cases.csv"
-    qc_missing_path = args.qc_missing or metadata_dir / "qc_missing_labels.csv"
-
-    case_meta, pathological_missing = load_case_metadata(
-        dataset_cases_path, qc_missing_path
-    )
-
-    print(f"Metadata cases:        {dataset_cases_path}")
-    print(f"Pathological-missing:  {qc_missing_path}")
-    print(f"Cases in metadata:     {len(case_meta)}")
-    print(f"Pathologically absent levels: {len(pathological_missing)}")
-
-    if not pred_root.is_dir():
-        raise FileNotFoundError(f"Prediction root does not exist: {pred_root}")
-
-    folders = sorted(p for p in pred_root.iterdir() if p.is_dir())
-    recognized = [(p, parse_experiment(p)) for p in folders]
-    recognized = [(p, e) for p, e in recognized if e is not None]
-
-    if not recognized:
-        raise RuntimeError(f"No recognized experiment folders found in {pred_root}")
-
-    print("Recognized experiments:")
-    for p, e in recognized:
-        n = len(list(p.glob("*.nii.gz")))
-        print(
-            f"  {p.name:48s}  n={n:3d}  "
-            f"{e['split']:14s} train={e['training_fov']:4s} input={e['inference_fov']:4s}"
-        )
-
-    all_rows = []
-    total_start = time.perf_counter()
-    for folder, _ in recognized:
-        print(f"\nEvaluating {folder.name} ...")
-        t0 = time.perf_counter()
-        rows = evaluate_folder(folder, raw_root, case_meta, pathological_missing)
-        elapsed = time.perf_counter() - t0
-        all_rows.extend(rows)
-        print(f"  rows added: {len(rows)}")
-        print(f"  elapsed: {elapsed:.1f} s")
-
-    df = pd.DataFrame(all_rows)
-
-    # Stable, readable ordering.
-    df = df.sort_values(
-        [
-            "split",
-            "model_mode",
-            "training_fov",
-            "inference_fov",
-            "architecture",
-            "source",
-            "case_id",
-            "label",
-        ]
-    ).reset_index(drop=True)
-
-    out_dir.mkdir(parents=True, exist_ok=True)
-
-    metrics_path = out_dir / "metrics_long.csv"
-    summary_path = out_dir / "summary_metrics.csv"
-    absence_path = out_dir / "absence_summary.csv"
-    anatomical_absence_path = out_dir / "anatomical_absence_summary.csv"
-
-    df.to_csv(metrics_path, index=False)
-    build_metric_summary(df).to_csv(summary_path, index=False)
-    build_absence_summary(df).to_csv(absence_path, index=False)
-    build_anatomical_absence_summary(df).to_csv(
-        anatomical_absence_path, index=False
-    )
-
-    print("\nDone.")
-    print(f"  Long metrics:     {metrics_path}")
-    print(f"  Metric summary:   {summary_path}")
-    print(f"  Pathol. absence:  {absence_path}")
-    print(f"  Anatom. absence:  {anatomical_absence_path}")
-    print(f"  Total rows:       {len(df)}")
-    print(f"  Experiments:      {df['experiment'].nunique()}")
-    print(f"  Unique cases:     {df['case_id'].nunique()}")
-    print(f"  Total elapsed:    {time.perf_counter() - total_start:.1f} s")
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    print(evaluate(args.raw_root, args.pred_root, args.out_dir))
 
 
 if __name__ == "__main__":

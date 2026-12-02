@@ -4,9 +4,13 @@ version = "0.1.0"
 description = "Scripts for trabecular segmentation dataset preparation"
 requires-python = ">=3.10"
 dependencies = [
+    "matplotlib",
+    "jinja2",
     "nibabel>=5.0.0",
     "nnunetv2>=2.8.1",
     "numpy>=1.21.0",
+    "pandas",
+    "scipy>=1.15",
     "pydicom>=2.3.0",
     "SimpleITK>=2.2.0",
 ]

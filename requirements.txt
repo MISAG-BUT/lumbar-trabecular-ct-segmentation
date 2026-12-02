@@ -3,3 +3,7 @@ SimpleITK>=2.2.0
 numpy>=1.21.0
 nibabel>=5.0.0
 nnunetv2>=2.8.1
+pandas
+scipy>=1.15
+matplotlib
+jinja2

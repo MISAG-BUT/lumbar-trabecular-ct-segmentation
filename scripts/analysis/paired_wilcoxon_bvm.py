@@ -1,181 +1,181 @@
-#!/usr/bin/env python3
-from pathlib import Path
+"""Patient-weighted descriptives and preregistered paired contrasts."""
 import argparse
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
-from scipy.stats import wilcoxon
+import scipy
+from scipy import stats
 
-DEFAULT_METRICS = Path(r"E:\nnUNet_v2_MAIN_FILE\nnUNet_results\predikt_bvm\evaluation\metrics_long.csv")
-DEFAULT_OUTDIR = Path(r"E:\nnUNet_v2_MAIN_FILE\nnUNet_results\predikt_bvm\results_outputs")
+SEED = 2027
+METRICS = ["dice", "hd95_mm", "signed_volume_error_ml", "absolute_volume_error_ml", "relative_volume_error"]
+GROUP = ["experiment", "experiment_group", "train_dataset_id", "architecture",
+         "training_fov", "inference_fov", "split", "source"]
+PAIR = ["case_id", "patient_id", "vertebral_level"]
 
-def pick_col(df, names, required=True):
-    lut = {c.lower(): c for c in df.columns}
-    for n in names:
-        if n.lower() in lut:
-            return lut[n.lower()]
-    if required:
-        raise KeyError(f"Missing one of {names}. Available columns: {list(df.columns)}")
-    return None
 
-def norm_arch(x):
-    s = str(x).lower()
-    if "resenc" in s:
-        return "ResEncL"
-    if "nnunet" in s:
-        return "nnU-Net"
-    return str(x)
+def primary(rows):
+    return rows.loc[rows.vertebral_level.isin([f"L{i}" for i in range(1, 6)])
+                    & rows.gt_present & rows.supported_label].copy()
 
-def norm_source(x):
-    s = str(x).lower()
-    if "myel" in s or s == "mm":
-        return "MM"
-    if "lum" in s:
-        return "LumVBCanSeg"
-    return str(x)
 
-def holm(pvals):
-    pvals = np.asarray(pvals, float)
-    order = np.argsort(pvals)
-    ranked = pvals[order]
-    m = len(pvals)
-    adj_ranked = np.empty(m)
-    running = 0.0
-    for i, p in enumerate(ranked):
-        running = max(running, (m - i) * p)
-        adj_ranked[i] = min(running, 1.0)
-    out = np.empty(m)
-    out[order] = adj_ranked
-    return out
+def aggregate(rows, values, keys):
+    exams = rows.groupby([*keys, "patient_id", "case_id"], observed=True)[values].mean()
+    patients = exams.groupby([*keys, "patient_id"], observed=True)[values].mean()
+    return exams.reset_index(), patients.reset_index()
 
-def rank_biserial(diff):
-    diff = np.asarray(diff, float)
-    diff = diff[np.isfinite(diff)]
-    diff = diff[diff != 0]
-    if len(diff) == 0:
-        return np.nan
-    ranks = pd.Series(np.abs(diff)).rank(method="average").to_numpy()
-    wp = ranks[diff > 0].sum()
-    wn = ranks[diff < 0].sum()
-    return float((wp - wn) / (wp + wn))
 
-def fmt_p(p):
-    return "<0.001" if p < 0.001 else f"{p:.3f}"
+def bootstrap(values):
+    values = np.asarray(values, dtype=float)
+    values = values[np.isfinite(values)]
+    if not len(values):
+        return np.nan, np.nan
+    samples = np.random.default_rng(SEED).choice(values, size=(10000, len(values)))
+    return tuple(np.quantile(samples.mean(axis=1), [.025, .975]))
+
+
+def describe(rows, per_level=False):
+    results = []
+    grouping = [*GROUP, "vertebral_level"] if per_level else GROUP
+    for key, group in primary(rows).groupby(grouping, observed=True):
+        for metric in METRICS:
+            defined = group.loc[np.isfinite(group[metric])]
+            _, patients = aggregate(defined, [metric], [])
+            lo, hi = bootstrap(patients[metric])
+            for unit, vals in (("patient", patients[metric]), ("vertebra", defined[metric])):
+                q1, median, q3 = vals.quantile([.25, .5, .75])
+                results.append(dict(zip(grouping, key), metric=metric, unit=unit,
+                                    n_patients=defined.patient_id.nunique(), n_exams=defined.case_id.nunique(),
+                                    n_vertebrae=len(defined), n_potential_vertebrae=len(group),
+                                    complete_fn=(group.detection_status == "complete_fn").sum(),
+                                    mean=vals.mean(), sd=vals.std(), median=median, q1=q1, q3=q3, iqr=q3-q1,
+                                    ci_low=lo if unit == "patient" else np.nan,
+                                    ci_high=hi if unit == "patient" else np.nan))
+    return pd.DataFrame(results)
+
+
+def paired_levels(a, b, metric):
+    joined = a.set_index(PAIR)[metric].to_frame("a").join(
+        b.set_index(PAIR)[metric].rename("b"), how="outer", validate="one_to_one")
+    if set(a.set_index(PAIR).index) != set(b.set_index(PAIR).index):
+        raise ValueError("Contrast has mismatched reference levels")
+    joined = joined.reset_index()
+    return joined, joined.loc[np.isfinite(joined.a) & np.isfinite(joined.b)]
+
+
+def effect(values, infer=True):
+    values = np.asarray(values, dtype=float)
+    nonzero = values[values != 0]
+    ranks = stats.rankdata(abs(nonzero))
+    correlation = float(np.sign(nonzero) @ ranks / ranks.sum()) if len(ranks) else 0.
+    statistic, p, method = np.nan, np.nan, "descriptive_only"
+    if not len(values):
+        method = "no_paired_patients"
+        correlation = np.nan
+    elif infer and not len(nonzero):
+        statistic, p, method = 0., 1., "all_differences_zero"
+    elif infer:
+        if len(nonzero) == len(values) and len(np.unique(abs(nonzero))) == len(values):
+            method = "exact"
+            algorithm = method
+        else:
+            method = "permutation_4096_seed_2027"
+            algorithm = stats.PermutationMethod(n_resamples=4096, rng=np.random.default_rng(SEED))
+        result = stats.wilcoxon(values, zero_method="wilcox", alternative="two-sided", method=algorithm)
+        statistic, p = result.statistic, result.pvalue
+    lo, hi = bootstrap(values)
+    return dict(mean_difference=values.mean() if len(values) else np.nan,
+                median_difference=np.median(values) if len(values) else np.nan,
+                ci_low=lo, ci_high=hi, statistic=statistic, raw_p=p,
+                rank_biserial=correlation, positive=(values > 0).sum(),
+                negative=(values < 0).sum(), zero=(values == 0).sum(), p_method=method,
+                scipy_version=scipy.__version__, zero_method="wilcox", alternative="two-sided")
+
+
+def holm(values):
+    values = np.asarray(values, dtype=float)
+    order = np.argsort(np.where(np.isfinite(values), values, 1))
+    sorted_p = np.where(np.isfinite(values[order]), values[order], 1)
+    adjusted = np.empty(len(values), dtype=float)
+    adjusted[order] = np.minimum(1, np.maximum.accumulate(sorted_p * np.arange(len(values), 0, -1)))
+    adjusted[~np.isfinite(values)] = np.nan
+    return adjusted
+
+
+def crop_model(dataset, arch):
+    return f"pred_{dataset}_{arch}_cv5_cropInput"
+
+
+def contrast_specs():
+    standard, resenc = (crop_model(911, arch) for arch in ("nnunet", "resencL"))
+    yield "A", "MM", standard, resenc
+    for arch in ("nnunet", "resencL"):
+        yield "B", "MM", crop_model(912, arch), crop_model(911, arch)
+    yield "C", "LumVBCanSeg", standard, resenc
+    for arch in ("nnunet", "resencL"):
+        yield "descriptive", "LumVBCanSeg", crop_model(912, arch), crop_model(911, arch)
+
+
+def contrasts(rows):
+    rows = primary(rows.loc[rows.split == "test"])
+    summary, sensitivity, pairs = [], [], []
+    for family, cohort, model_a, model_b in contrast_specs():
+        group = rows.loc[rows.source == cohort]
+        a, b = [group.loc[group.experiment == model] for model in (model_a, model_b)]
+        for metric in ("dice", "hd95_mm"):
+            if a.empty or b.empty:
+                raise ValueError(f"{cohort}: missing contrast inputs {model_a}, {model_b}")
+            contrast_id = f"{cohort}_{model_a}_{model_b}_{metric}"
+            all_levels, matched = paired_levels(a, b, metric)
+            _, patients = aggregate(matched, ["a", "b"], [])
+            delta = (patients.b - patients.a if metric == "dice" else patients.a - patients.b).round(12)
+            missing = all_levels.loc[~(np.isfinite(all_levels.a) & np.isfinite(all_levels.b))]
+            base = dict(contrast_id=contrast_id, hypothesis_family=family, cohort=cohort,
+                        model_a=model_a, model_b=model_b, metric=metric)
+            summary.append(dict(base, n_paired_patients=len(patients), n_paired_exams=matched.case_id.nunique(),
+                                n_paired_vertebrae=len(matched), n_potential_vertebrae=len(all_levels),
+                                n_undefined_vertebrae=len(missing), n_affected_exams=missing.case_id.nunique(),
+                                n_affected_patients=missing.patient_id.nunique(),
+                                n_complete_fn_a=(a.detection_status == "complete_fn").sum(),
+                                n_complete_fn_b=(b.detection_status == "complete_fn").sum(),
+                                paired_mean_a=patients.a.mean(), paired_mean_b=patients.b.mean(),
+                                **effect(delta, family != "descriptive")))
+            pairs.append(patients.assign(contrast_id=contrast_id, improvement=delta))
+            if cohort == "MM":
+                for index, patient in patients.patient_id.items():
+                    sensitivity.append(dict(base, omitted_patient=patient, **effect(delta.drop(index))))
+    results = pd.DataFrame(summary)
+    for family in ("A", "B", "C"):
+        index = results.index[results.hypothesis_family == family]
+        results.loc[index, "holm_p"] = holm(results.loc[index, "raw_p"])
+    return results, pd.DataFrame(sensitivity), pd.concat(pairs, ignore_index=True)
+
+
+def write_statistics(rows, output):
+    active = primary(rows)
+    exams, patients = aggregate(active, METRICS, GROUP)
+    descriptives = describe(rows)
+    comparisons, sensitivity, pairs = contrasts(rows)
+    tables = {"exam_level_metrics": exams, "patient_level_metrics": patients,
+              "descriptive_statistics": descriptives, "per_vertebra_statistics": describe(rows, per_level=True),
+              "paired_wilcoxon": comparisons,
+              "paired_patient_values": pairs, "leave_one_patient_out": sensitivity,
+              "leave_one_patient_out_ranges": sensitivity.groupby("contrast_id", as_index=False).agg(
+                  min_effect=("mean_difference", "min"), max_effect=("mean_difference", "max"),
+                  min_raw_p=("raw_p", "min"), max_raw_p=("raw_p", "max"))}
+    for name, table in tables.items():
+        table.to_csv(output / f"{name}.csv", index=False)
+    return tables
+
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--metrics", type=Path, default=DEFAULT_METRICS)
-    ap.add_argument("--outdir", type=Path, default=DEFAULT_OUTDIR)
-    args = ap.parse_args()
-    args.outdir.mkdir(parents=True, exist_ok=True)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("metrics", type=Path)
+    parser.add_argument("--out-dir", required=True, type=Path)
+    args = parser.parse_args()
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    write_statistics(pd.read_csv(args.metrics), args.out_dir)
 
-    df = pd.read_csv(args.metrics)
-    if "train_dataset_id" in df:
-        df = df[df["train_dataset_id"] != 912].copy()
-
-    case_col = pick_col(df, ["case_id", "case", "scan_id"])
-    arch_col = pick_col(df, ["architecture", "arch", "model"])
-    source_col = pick_col(df, ["source", "cohort", "dataset_source", "dataset"])
-    dice_col = pick_col(df, ["dice"])
-    hd95_col = pick_col(df, ["hd95_mm", "hd95", "hausdorff95", "hausdorff_95"])
-    split_col = pick_col(df, ["split", "data_split"], required=False)
-    train_fov_col = pick_col(df, ["training_fov", "train_fov"], required=False)
-    infer_fov_col = pick_col(df, ["inference_fov", "input_fov", "test_fov"], required=False)
-    mode_col = pick_col(df, ["model_mode", "mode"], required=False)
-    exp_col = pick_col(df, ["experiment", "prediction_folder", "pred_folder"], required=False)
-
-    w = df.copy()
-    w["_arch"] = w[arch_col].map(norm_arch)
-    w["_source"] = w[source_col].map(norm_source)
-
-    if split_col:
-        s = w[split_col].astype(str).str.lower()
-        w = w[s.str.contains("test") & ~s.str.contains("validation")]
-
-    if train_fov_col:
-        w = w[w[train_fov_col].astype(str).str.lower().str.contains("crop")]
-    if infer_fov_col:
-        w = w[w[infer_fov_col].astype(str).str.lower().str.contains("crop")]
-    if mode_col:
-        s = w[mode_col].astype(str).str.lower()
-        if s.str.contains("cv5").any():
-            w = w[s.str.contains("cv5")]
-    if exp_col and not train_fov_col and not infer_fov_col:
-        s = w[exp_col].astype(str).str.lower()
-        mask = s.str.contains("911") & s.str.contains("cropinput") & s.str.contains("cv5")
-        if mask.any():
-            w = w[mask]
-
-    w = w[w["_arch"].isin(["nnU-Net", "ResEncL"])]
-    w = w[w["_source"].isin(["MM", "LumVBCanSeg"])]
-
-    case_metrics = (
-        w.groupby(["_source", case_col, "_arch"], as_index=False)
-         .agg(Dice=(dice_col, "mean"), HD95=(hd95_col, "mean"))
-         .rename(columns={"_source":"cohort", case_col:"case_id", "_arch":"model"})
-    )
-
-    paired_all = []
-    results = []
-
-    for cohort in ["MM", "LumVBCanSeg"]:
-        sub = case_metrics[case_metrics["cohort"] == cohort]
-        wide_d = sub.pivot(index="case_id", columns="model", values="Dice")
-        wide_h = sub.pivot(index="case_id", columns="model", values="HD95")
-
-        paired = pd.DataFrame(index=sorted(set(wide_d.index) | set(wide_h.index)))
-        paired["cohort"] = cohort
-        paired["case_id"] = paired.index
-        for model in ["nnU-Net", "ResEncL"]:
-            paired[f"Dice_{model}"] = wide_d[model] if model in wide_d.columns else np.nan
-            paired[f"HD95_{model}"] = wide_h[model] if model in wide_h.columns else np.nan
-        paired_all.append(paired.reset_index(drop=True))
-
-        for metric, wide in [("Dice", wide_d), ("HD95", wide_h)]:
-            pair = wide[["nnU-Net","ResEncL"]].dropna()
-            a = pair["nnU-Net"].to_numpy(float)
-            b = pair["ResEncL"].to_numpy(float)
-            try:
-                W, p = wilcoxon(a, b, alternative="two-sided", zero_method="wilcox", method="auto")
-            except ValueError:
-                W, p = 0.0, 1.0
-            diff = b - a
-            results.append({
-                "cohort": cohort,
-                "metric": metric,
-                "n_pairs": len(pair),
-                "nnUNet_mean": np.mean(a),
-                "nnUNet_median": np.median(a),
-                "ResEncL_mean": np.mean(b),
-                "ResEncL_median": np.median(b),
-                "paired_diff_mean_ResEncL_minus_nnUNet": np.mean(diff),
-                "paired_diff_median_ResEncL_minus_nnUNet": np.median(diff),
-                "wilcoxon_W": W,
-                "p_raw": p,
-                "rank_biserial_ResEncL_minus_nnUNet": rank_biserial(diff),
-            })
-
-    paired_df = pd.concat(paired_all, ignore_index=True)
-    res = pd.DataFrame(results)
-
-    mm = res["cohort"].eq("MM")
-    lv = res["cohort"].eq("LumVBCanSeg")
-    res["p_holm_within_cohort"] = np.nan
-    res.loc[mm, "p_holm_within_cohort"] = holm(res.loc[mm, "p_raw"].to_numpy())
-    res.loc[lv, "p_holm_within_cohort"] = holm(res.loc[lv, "p_raw"].to_numpy())
-
-    paired_df.to_csv(args.outdir / "paired_case_metrics.csv", index=False)
-    res.to_csv(args.outdir / "wilcoxon_results.csv", index=False)
-    res[mm].to_csv(args.outdir / "wilcoxon_results_primary_mm.csv", index=False)
-
-    print("PRIMARY MM TEST SET")
-    for _, r in res[mm].iterrows():
-        print(f"{r['metric']}: n={int(r['n_pairs'])}, W={r['wilcoxon_W']:.3f}, "
-              f"p_raw={fmt_p(r['p_raw'])}, p_Holm={fmt_p(r['p_holm_within_cohort'])}, "
-              f"rank-biserial={r['rank_biserial_ResEncL_minus_nnUNet']:.3f}")
-    print("\nSECONDARY LumVBCanSeg TEST SET")
-    for _, r in res[lv].iterrows():
-        print(f"{r['metric']}: n={int(r['n_pairs'])}, W={r['wilcoxon_W']:.3f}, "
-              f"p_raw={fmt_p(r['p_raw'])}, p_Holm={fmt_p(r['p_holm_within_cohort'])}")
 
 if __name__ == "__main__":
     main()
