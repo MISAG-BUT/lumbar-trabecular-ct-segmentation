@@ -23,6 +23,12 @@ reference provenance and the statistical interpretation. The small
 reference exception table supplements the corrected split definitions. See
 [the inference registry](../inference/experiments.tsv) for experiment names.
 
-The historical baseline evaluator and older make_bvm_results.py are retained
-for provenance. The revised tables and figures come from
-make_bvm_results_final.py.
+The historical baseline evaluator is retained for provenance. To reproduce the
+manuscript MM boxplot from the archived patient-level metrics and paired tests,
+use a new, separate output directory. This mode does not run evaluation and
+can overwrite the two figure files if the output directory already exists:
+
+    python scripts/analysis/make_bvm_results_final.py --figures-from /path/to/BVM2027_evaluation_final --out-dir /path/to/boxplot_output
+
+This reads `patient_level_metrics.csv` and `paired_wilcoxon.csv` and writes
+`boxplots_main.png` and `boxplots_main.pdf`.
