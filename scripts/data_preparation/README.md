@@ -89,11 +89,11 @@ For primary paired comparisons involving Dataset912, use L1-L5.
 Install and verify the published fold files before training. Follow the
 [training guide](../training/README.md) using fresh plans, fingerprints,
 preprocessing outputs and checkpoints. Keep hold-out inputs out of fitting and
-model selection. To include baseline ensemble inference on the same Dataset911
-test images, use RUN_BASELINE=1 with the [inference script](../inference/run_nnunet_inference.sh).
-The combined evaluator records the training dataset ID so baseline predictions
-can be distinguished from Dataset911 results. The historical evaluator continues
-to read historical filenames and emits the canonical ID for joining.
+model selection. For baseline ensemble inference on the same Dataset911 test
+images, use the Dataset912 entries in the [experiment registry](../inference/experiments.tsv)
+and follow the [final inference guide](../inference/README.md).
+The final evaluator records the training dataset ID to distinguish Dataset912
+baseline predictions from Dataset911 results.
 
 Run the compatibility tests with:
 

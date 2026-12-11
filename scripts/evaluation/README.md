@@ -23,7 +23,7 @@ reference provenance and the statistical interpretation. The small
 reference exception table supplements the corrected split definitions. See
 [the inference registry](../inference/experiments.tsv) for experiment names.
 
-The historical baseline evaluator is retained for provenance. To reproduce the
+The quantitative Lum-only baseline uses the Dataset912 ensembles. To reproduce the
 manuscript MM boxplot from the archived patient-level metrics and paired tests,
 use a new, separate output directory. This mode does not run evaluation and
 can overwrite the two figure files if the output directory already exists:

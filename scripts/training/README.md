@@ -26,5 +26,8 @@ architecture. Fit plans and normalization statistics using the respective raw
 training inventory. The commands above use one training-cohort plan per dataset
 and architecture, shared across the folds.
 
-Use the [inference script](../inference/run_nnunet_inference.sh) for test
-ensembles, cross-FOV experiments, OOF and optional fold_all inference.
+Follow the [final inference guide](../inference/README.md) and
+[experiment registry](../inference/experiments.tsv) for the paper's test
+ensembles, cross-FOV, Dataset912 baseline, and out-of-fold experiments.
+For optional local `fold_all` prediction, use the standard nnU-Net
+[model-folder command](../../README.md#inference-by-model-folder).

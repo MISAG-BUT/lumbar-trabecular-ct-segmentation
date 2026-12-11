@@ -93,7 +93,7 @@ L6 was rare in the study cohort and should be considered an anatomical edge case
 - Dice and HD95 evaluation with explicit handling of pathologically absent compartments
 - Analysis of gross cranial false-positive predictions
 - Paired case-level Wilcoxon signed-rank testing with Holm correction
-- Descriptive comparison with a historical LumVBCanSeg-only model
+- Paired comparison with newly trained LumVBCanSeg-only baseline models (Dataset912)
 - Reproducible pipeline from data preparation to paper-ready figures and tables
 
 ---
@@ -105,7 +105,7 @@ scripts/
 ├── data_preparation/   # DICOM -> NIfTI, nnU-Net dataset creation, patient-level splits
 ├── training/           # nnU-Net training notes and cluster commands
 ├── inference/          # inference scripts for main and cross-FOV experiments
-├── evaluation/         # prediction metrics and historical-baseline evaluation
+├── evaluation/         # prediction metrics and reference adjudication
 ├── analysis/           # QC, Wilcoxon tests, result tables and figures
 └── utils/              # helper scripts for inspection and file handling
 ```
@@ -199,12 +199,9 @@ trained on all training cases, replace the fold list with `-f all`. Unlike
 `nnUNetv2_predict`, this command takes the model folder with `-m` rather than a
 dataset ID and configuration.
 
-To reproduce the paper experiments:
-
-```bash
-DRY_RUN=1 ./scripts/inference/run_nnunet_inference.sh
-./scripts/inference/run_nnunet_inference.sh
-```
+To reproduce the paper experiments, follow the [final inference guide](scripts/inference/README.md)
+and use the [experiment registry](scripts/inference/experiments.tsv). For local
+inference on your own CT data, use the standard nnU-Net commands above.
 
 ### 4. Evaluation and analysis
 
