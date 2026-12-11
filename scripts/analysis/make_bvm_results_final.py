@@ -188,6 +188,144 @@ def figures(output, patients, comparisons, failures, fov):
     save_figure(output, "figure4_fov", fig)
 
 
+def _draw_mm_boxplot(patient_level: pd.DataFrame, groups, colors, png_path: Path, pdf_path: Path, dice_ylim=(0.85, 1.00), *, positions=None, annotations=None, show_title=True):
+    """Draw the original two-panel patient-level Dice/HD95 boxplot."""
+    dice_data = []
+    hd_data = []
+    labels = []
+
+    for split, arch, label in groups:
+        g = patient_level[
+            (patient_level["split"] == split)
+            & (patient_level["architecture"] == arch)
+        ]
+        dice_data.append(g["dice_mean"].dropna().to_numpy())
+        hd_data.append(g["hd95_mean"].dropna().to_numpy())
+        labels.append(label)
+
+    if positions is None:
+        positions = range(1, len(labels) + 1)
+    fig, axes = plt.subplots(1, 2, figsize=(11.0, 4.8 if show_title else 4.45))
+
+    # Dice
+    bp1 = axes[0].boxplot(
+        dice_data,
+        positions=positions,
+        patch_artist=True,
+        showfliers=False,
+        widths=0.60,
+    )
+    for patch, color in zip(bp1["boxes"], colors):
+        patch.set_facecolor(color)
+        patch.set_alpha(0.65)
+
+    axes[0].set_title("(a) Dice")
+    axes[0].set_ylabel("Patient-level mean Dice")
+    axes[0].set_xticks(positions)
+    axes[0].set_xticklabels(labels)
+    axes[0].set_ylim(*dice_ylim)
+    axes[0].grid(axis="y", alpha=0.25)
+
+    # HD95
+    bp2 = axes[1].boxplot(
+        hd_data,
+        positions=positions,
+        patch_artist=True,
+        showfliers=False,
+        widths=0.60,
+    )
+    for patch, color in zip(bp2["boxes"], colors):
+        patch.set_facecolor(color)
+        patch.set_alpha(0.65)
+
+    axes[1].set_title("(b) HD95")
+    axes[1].set_ylabel("Patient-level mean HD95 [mm]")
+    axes[1].set_xticks(positions)
+    axes[1].set_xticklabels(labels)
+    axes[1].grid(axis="y", alpha=0.25)
+
+    # Show the individual patient/examination means as small jittered points.
+    rng = np.random.default_rng(0)
+    for ax, data in ((axes[0], dice_data), (axes[1], hd_data)):
+        for i, (vals, color) in zip(positions, zip(data, colors)):
+            jitter = rng.uniform(-0.14, 0.14, size=len(vals))
+            ax.scatter(
+                i + jitter,
+                vals,
+                s=10,
+                color=color,
+                edgecolors="black",
+                linewidths=0.25,
+                alpha=0.75,
+                zorder=3,
+            )
+
+    if annotations is not None:
+        for ax, comparisons in zip(axes, annotations):
+            ax.set_title(ax.get_title(), y=1.13)
+            for left, right, marker in comparisons:
+                # Use axis fractions vertically so brackets do not change the data limits.
+                transform = ax.get_xaxis_transform()
+                ax.plot([left, left, right, right], [1.01, 1.035, 1.035, 1.01],
+                        transform=transform, color="black", linewidth=1, clip_on=False)
+                ax.text((left + right) / 2, 1.045, marker, transform=transform,
+                        ha="center", va="bottom", clip_on=False)
+
+    if show_title:
+        fig.suptitle("Multiple myeloma cohort", fontsize=13)
+    fig.tight_layout()
+    fig.savefig(png_path, dpi=600, bbox_inches="tight")
+    fig.savefig(pdf_path, bbox_inches="tight")
+    plt.close(fig)
+
+
+def manuscript_mm_boxplot(evaluation_dir, output):
+    """Update only the manuscript MM boxplot using archived patient means."""
+    patients = pd.read_csv(evaluation_dir / "patient_level_metrics.csv")
+    specs = [
+        ("validation_oof", "pred_911_nnunet_cv5_oofValidation", "OOF", "Lum+MM", "nnU-Net", 51, "tab:blue"),
+        ("validation_oof", "pred_911_resencL_cv5_oofValidation", "OOF", "Lum+MM", "ResEncL", 51, "tab:green"),
+        ("test", MODELS[0], "Test", "Lum-only", "nnU-Net", 14, "#9ecae1"),
+        ("test", MODELS[1], "Test", "Lum+MM", "nnU-Net", 14, "tab:blue"),
+        ("test", MODELS[2], "Test", "Lum-only", "ResEncL", 14, "#a1d99b"),
+        ("test", MODELS[3], "Test", "Lum+MM", "ResEncL", 14, "tab:green"),
+    ]
+    groups, colors, frames = [], [], []
+    for split, model, stage, training, architecture, expected, color in specs:
+        subset = patients.loc[(patients.source == "MM") & (patients.split == split)
+                              & (patients.inference_fov == "crop") & (patients.experiment == model)]
+        if (len(subset) != expected or subset.patient_id.nunique() != expected
+                or not np.isfinite(subset[["dice", "hd95_mm"]].to_numpy()).all()):
+            raise ValueError(f"{model}: expected {expected} unique patients with finite metrics")
+        frames.append(subset.assign(architecture=model))
+        groups.append((split, model, "\n".join((stage, training, architecture))))
+        colors.append(color)
+
+    contrasts = pd.read_csv(evaluation_dir / "paired_wilcoxon.csv")
+    contrasts = contrasts.loc[(contrasts.cohort == "MM") & (contrasts.hypothesis_family == "B")]
+    positions = (1, 2, 3.45, 4.45, 5.45, 6.45)
+    annotations = []
+    for metric in ("dice", "hd95_mm"):
+        panel = []
+        for left, right in ((2, 3), (4, 5)):
+            match = contrasts.loc[(contrasts.metric == metric)
+                                  & (contrasts.model_a == groups[left][1])
+                                  & (contrasts.model_b == groups[right][1]), "holm_p"]
+            if len(match) != 1 or not 0 <= match.iloc[0] <= 1:
+                raise ValueError(f"{metric}: expected one valid Holm p-value for {groups[left][1]}")
+            p = match.iloc[0]
+            marker = "*" * sum(p < threshold for threshold in (.05, .01, .001)) or "ns"
+            panel.append((positions[left], positions[right], marker))
+        annotations.append(panel)
+
+    plot_data = pd.concat(frames).rename(columns={"dice": "dice_mean", "hd95_mm": "hd95_mean"})
+    output.mkdir(parents=True, exist_ok=True)
+    stem = output / "boxplots_main"
+    _draw_mm_boxplot(plot_data, groups, colors, stem.with_suffix(".png"), stem.with_suffix(".pdf"),
+                    dice_ylim=(0, 1), positions=positions, annotations=annotations, show_title=False)
+
+
+
 def generate(output):
     rows = pd.read_csv(output / "metrics_long.csv")
     stats = write_statistics(rows, output)
@@ -265,10 +403,19 @@ def run(raw, predictions, output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for argument in ("raw-root", "pred-root", "out-dir"):
-        parser.add_argument(f"--{argument}", required=True, type=Path)
+    parser.add_argument("--out-dir", required=True, type=Path)
+    parser.add_argument("--raw-root", type=Path)
+    parser.add_argument("--pred-root", type=Path)
+    parser.add_argument("--figures-from", type=Path, help="Render the MM manuscript boxplot from an existing evaluation")
     args = parser.parse_args()
-    run(args.raw_root, args.pred_root, args.out_dir)
+    if args.figures_from:
+        if args.raw_root or args.pred_root:
+            parser.error("--figures-from cannot be combined with --raw-root or --pred-root")
+        manuscript_mm_boxplot(args.figures_from, args.out_dir)
+    elif args.raw_root and args.pred_root:
+        run(args.raw_root, args.pred_root, args.out_dir)
+    else:
+        parser.error("Provide --figures-from or both --raw-root and --pred-root")
 
 
 if __name__ == "__main__":
