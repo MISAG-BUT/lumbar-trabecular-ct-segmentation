@@ -1,0 +1,14 @@
+{
+  "git_commit": "d253a205f9f500d39303f14f4bd1f194e5ad7baa",
+  "python": "3.13.5 (tags/v3.13.5:6cb20a2, Jun 11 2025, 16:15:46) [MSC v.1943 64 bit (AMD64)]",
+  "bootstrap_seed": 2027,
+  "bootstrap_replicates": 10000,
+  "versions": {
+    "numpy": "2.5.4",
+    "scipy": "1.18.1",
+    "nibabel": "5.4.2",
+    "matplotlib": "3.11.2",
+    "pandas": "3.0.6",
+    "jinja2": "3.1.6"
+  }
+}

@@ -1,0 +1,49 @@
+experiment,split,source,classification,n_exams,n_evaluable_exams,affected_exams,affected_patients,n_components,cranial_volume_ml,dominant_labels
+pred_910_nnunet_cv5_cropInput,test,LumVBCanSeg,cranial_oversegmentation,37,37,0,0,0,0.0,
+pred_910_nnunet_cv5_cropInput,test,LumVBCanSeg,disconnected_cranial_component,37,37,0,0,0,0.0,
+pred_910_nnunet_cv5_cropInput,test,MM,cranial_oversegmentation,16,15,0,0,0,0.0,
+pred_910_nnunet_cv5_cropInput,test,MM,disconnected_cranial_component,16,15,6,4,6,61.69649321147299,L1
+pred_910_nnunet_cv5_fullInput,test,LumVBCanSeg,cranial_oversegmentation,37,37,0,0,0,0.0,
+pred_910_nnunet_cv5_fullInput,test,LumVBCanSeg,disconnected_cranial_component,37,37,0,0,0,0.0,
+pred_910_nnunet_cv5_fullInput,test,MM,cranial_oversegmentation,16,15,0,0,0,0.0,
+pred_910_nnunet_cv5_fullInput,test,MM,disconnected_cranial_component,16,15,5,3,5,58.31270242889609,L1
+pred_910_resencL_cv5_cropInput,test,LumVBCanSeg,cranial_oversegmentation,37,37,0,0,0,0.0,
+pred_910_resencL_cv5_cropInput,test,LumVBCanSeg,disconnected_cranial_component,37,37,0,0,0,0.0,
+pred_910_resencL_cv5_cropInput,test,MM,cranial_oversegmentation,16,15,0,0,0,0.0,
+pred_910_resencL_cv5_cropInput,test,MM,disconnected_cranial_component,16,15,2,2,2,20.337982300582702,L1
+pred_910_resencL_cv5_fullInput,test,LumVBCanSeg,cranial_oversegmentation,37,37,0,0,0,0.0,
+pred_910_resencL_cv5_fullInput,test,LumVBCanSeg,disconnected_cranial_component,37,37,0,0,0,0.0,
+pred_910_resencL_cv5_fullInput,test,MM,cranial_oversegmentation,16,15,0,0,0,0.0,
+pred_910_resencL_cv5_fullInput,test,MM,disconnected_cranial_component,16,15,2,2,2,34.00001465766789,L1
+pred_911_nnunet_cv5_cropInput,test,LumVBCanSeg,cranial_oversegmentation,37,37,0,0,0,0.0,
+pred_911_nnunet_cv5_cropInput,test,LumVBCanSeg,disconnected_cranial_component,37,37,0,0,0,0.0,
+pred_911_nnunet_cv5_cropInput,test,MM,cranial_oversegmentation,16,15,0,0,0,0.0,
+pred_911_nnunet_cv5_cropInput,test,MM,disconnected_cranial_component,16,15,5,3,5,69.01341631455522,L1
+pred_911_nnunet_cv5_fullInput,test,LumVBCanSeg,cranial_oversegmentation,37,37,0,0,0,0.0,
+pred_911_nnunet_cv5_fullInput,test,LumVBCanSeg,disconnected_cranial_component,37,37,0,0,0,0.0,
+pred_911_nnunet_cv5_fullInput,test,MM,cranial_oversegmentation,16,15,0,0,0,0.0,
+pred_911_nnunet_cv5_fullInput,test,MM,disconnected_cranial_component,16,15,6,4,6,61.298104165794314,L1
+pred_911_nnunet_cv5_oofValidation,validation_oof,LumVBCanSeg,cranial_oversegmentation,148,148,0,0,0,0.0,
+pred_911_nnunet_cv5_oofValidation,validation_oof,LumVBCanSeg,disconnected_cranial_component,148,148,6,6,6,83.72,L1
+pred_911_nnunet_cv5_oofValidation,validation_oof,MM,cranial_oversegmentation,55,50,0,0,0,0.0,
+pred_911_nnunet_cv5_oofValidation,validation_oof,MM,disconnected_cranial_component,55,50,8,7,9,107.64914157525016,L1; L2; L3
+pred_911_resencL_cv5_cropInput,test,LumVBCanSeg,cranial_oversegmentation,37,37,0,0,0,0.0,
+pred_911_resencL_cv5_cropInput,test,LumVBCanSeg,disconnected_cranial_component,37,37,0,0,0,0.0,
+pred_911_resencL_cv5_cropInput,test,MM,cranial_oversegmentation,16,15,0,0,0,0.0,
+pred_911_resencL_cv5_cropInput,test,MM,disconnected_cranial_component,16,15,1,1,1,19.5924318594507,L1
+pred_911_resencL_cv5_fullInput,test,LumVBCanSeg,cranial_oversegmentation,37,37,0,0,0,0.0,
+pred_911_resencL_cv5_fullInput,test,LumVBCanSeg,disconnected_cranial_component,37,37,0,0,0,0.0,
+pred_911_resencL_cv5_fullInput,test,MM,cranial_oversegmentation,16,15,0,0,0,0.0,
+pred_911_resencL_cv5_fullInput,test,MM,disconnected_cranial_component,16,15,9,7,12,116.92847648830421,L1; L2; L4; L3
+pred_911_resencL_cv5_oofValidation,validation_oof,LumVBCanSeg,cranial_oversegmentation,148,148,0,0,0,0.0,
+pred_911_resencL_cv5_oofValidation,validation_oof,LumVBCanSeg,disconnected_cranial_component,148,148,4,4,5,69.292,L1
+pred_911_resencL_cv5_oofValidation,validation_oof,MM,cranial_oversegmentation,55,50,0,0,0,0.0,
+pred_911_resencL_cv5_oofValidation,validation_oof,MM,disconnected_cranial_component,55,50,1,1,1,12.135597001520694,L1
+pred_912_nnunet_cv5_cropInput,test,LumVBCanSeg,cranial_oversegmentation,37,37,0,0,0,0.0,
+pred_912_nnunet_cv5_cropInput,test,LumVBCanSeg,disconnected_cranial_component,37,37,0,0,0,0.0,
+pred_912_nnunet_cv5_cropInput,test,MM,cranial_oversegmentation,16,15,0,0,0,0.0,
+pred_912_nnunet_cv5_cropInput,test,MM,disconnected_cranial_component,16,15,9,7,12,166.1224086282273,L1; L2; L3
+pred_912_resencL_cv5_cropInput,test,LumVBCanSeg,cranial_oversegmentation,37,37,0,0,0,0.0,
+pred_912_resencL_cv5_cropInput,test,LumVBCanSeg,disconnected_cranial_component,37,37,0,0,0,0.0,
+pred_912_resencL_cv5_cropInput,test,MM,cranial_oversegmentation,16,15,0,0,0,0.0,
+pred_912_resencL_cv5_cropInput,test,MM,disconnected_cranial_component,16,15,7,5,7,70.8381645902625,L1; L3; L4

@@ -1,0 +1,9 @@
+experiment,split,threshold,n_vertebrae,n_exams,n_patients,failed_vertebrae,percent_failed,affected_exams,affected_patients,complete_fn,localization_failures
+pred_911_nnunet_cv5_cropInput,test,0.8,76,16,14,11,14.473684210526317,6,4,0,3
+pred_911_resencL_cv5_cropInput,test,0.8,76,16,14,9,11.842105263157894,5,4,0,2
+pred_912_nnunet_cv5_cropInput,test,0.8,76,16,14,16,21.052631578947366,10,8,0,3
+pred_912_resencL_cv5_cropInput,test,0.8,76,16,14,26,34.21052631578947,11,9,0,8
+pred_911_nnunet_cv5_cropInput,test,0.5,76,16,14,3,3.9473684210526314,2,2,0,3
+pred_911_resencL_cv5_cropInput,test,0.5,76,16,14,3,3.9473684210526314,2,2,0,2
+pred_912_nnunet_cv5_cropInput,test,0.5,76,16,14,7,9.210526315789473,2,2,0,3
+pred_912_resencL_cv5_cropInput,test,0.5,76,16,14,11,14.473684210526317,5,3,0,8
