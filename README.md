@@ -251,7 +251,7 @@ also cite both the Zenodo extension dataset and its MELBA publication.
 
 ```bibtex
 @dataset{nohel2026spinalmm_tcia,
-  author    = {Nohel, Michal and Válek, Vlastimil and Rohan, Tomáš and Štork, Martin and Jakubíček, Roman and Chmelík, Jiří and Dostál, Marek},
+  author    = {Nohel, Michal and Valek, Vlastimil and Rohan, Tomas and Stork, Martin and Jakubicek, Roman and Chmelik, Jiri and Dostál, Marek},
   title     = {Segmentation of spinal multiple myeloma lesions in dual-energy {CT} ({Spinal-Multiple-Myeloma-SEG})},
   year      = {2026},
   version   = {1},
@@ -284,7 +284,8 @@ also cite both the Zenodo extension dataset and its MELBA publication.
   author    = {Nohel, Michal and Valek, Vlastimil and Krejčí, Kateřina and Jakubicek, Roman and Dostál, Marek and Chmelik, Jiri},
   title     = {{Spinal-Multiple-Myeloma-SEG}: Trabecular Bone Segmentation Extension},
   year      = {2026},
-  publisher = {Zenodo},
+  version   = {1.0.0},
+  publisher = {Brno University of Technology},
   doi       = {10.5281/zenodo.21628232},
   url       = {https://doi.org/10.5281/zenodo.21628232}
 }
