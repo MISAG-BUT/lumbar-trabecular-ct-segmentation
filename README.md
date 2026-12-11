@@ -211,8 +211,10 @@ uv run --locked nnUNetv2_predict_from_modelfolder -i INPUT -o OUTPUT_ALL -m "nnU
 
 ## Citation
 
+### BVM 2027 paper
+
 Cite the associated BVM 2027 paper and the versioned Zenodo model record.
-The paper DOI and model DOI will be added when available.
+The paper DOI and the DOI of the trained models will be added when available.
 
 ```bibtex
 @inproceedings{nohel2027trabecular,
@@ -223,11 +225,76 @@ The paper DOI and model DOI will be added when available.
 }
 ```
 
+### Spinal-Multiple-Myeloma-SEG publications and datasets
+
+If you use these data, please cite both the original TCIA dataset and its
+Scientific Data publication. When using the trabecular annotations, please
+also cite both the Zenodo extension dataset and its MELBA publication.
+
+**Scientific Data publication**
+
+```bibtex
+@article{nohel2026spinalmm,
+  author  = {Nohel, Michal and Valek, Vlastimil and Rohan, Tomas and Stork, Martin and Jakubicek, Roman and Chmelik, Jiri and Dostal, Marek},
+  title   = {{Spinal-Multiple-Myeloma-SEG}: Segmentation of spinal multiple myeloma lesions in dual-energy {CT}},
+  journal = {Scientific Data},
+  year    = {2026},
+  volume  = {13},
+  number  = {1},
+  pages   = {1709},
+  doi     = {10.1038/s41597-026-08061-x},
+  url     = {https://doi.org/10.1038/s41597-026-08061-x}
+}
+```
+
+**Original TCIA dataset (Version 1)**
+
+```bibtex
+@dataset{nohel2026spinalmm_tcia,
+  author    = {Nohel, Michal and Válek, Vlastimil and Rohan, Tomáš and Štork, Martin and Jakubíček, Roman and Chmelík, Jiří and Dostál, Marek},
+  title     = {Segmentation of spinal multiple myeloma lesions in dual-energy {CT} ({Spinal-Multiple-Myeloma-SEG})},
+  year      = {2026},
+  version   = {1},
+  publisher = {The Cancer Imaging Archive},
+  doi       = {10.7937/k4qv-hh78},
+  url       = {https://doi.org/10.7937/k4qv-hh78}
+}
+```
+
+**MELBA publication**
+
+```bibtex
+@article{nohel2026trabecular_melba,
+  author  = {Nohel, Michal and Valek, Vlastimil and Krejci, Katerina and Jakubicek, Roman and Dostal, Marek and Chmelik, Jiri},
+  title   = {{Spinal-Multiple-Myeloma-SEG}: A Dual-Energy {CT} Dataset Extended with Trabecular Bone Segmentation of Lumbar Vertebrae},
+  journal = {Machine Learning for Biomedical Imaging},
+  year    = {2026},
+  volume  = {2026},
+  issue   = {Special Issue on MICCAI Open Data 2026},
+  pages   = {854--861},
+  doi     = {10.59275/j.melba.2026-d741},
+  url     = {https://doi.org/10.59275/j.melba.2026-d741}
+}
+```
+
+**Trabecular Bone Segmentation Extension (Version 2 of Spinal-Multiple-Myeloma-SEG)**
+
+```bibtex
+@dataset{nohel2026trabecular_zenodo,
+  author    = {Nohel, Michal and Valek, Vlastimil and Krejčí, Kateřina and Jakubicek, Roman and Dostál, Marek and Chmelik, Jiri},
+  title     = {{Spinal-Multiple-Myeloma-SEG}: Trabecular Bone Segmentation Extension},
+  year      = {2026},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.21628232},
+  url       = {https://doi.org/10.5281/zenodo.21628232}
+}
+```
+
+### Additional references
+
 Please also cite the relevant source data and methods:
 
 - [LumVBCanSeg: A Lumbar Vertebral Body Cancellous Bone Segmentation Dataset](https://doi.org/10.5281/zenodo.8181250)
-- [Spinal-Multiple-Myeloma-SEG, Version 1 (TCIA)](https://doi.org/10.7937/k4qv-hh78) and its [Scientific Data publication](https://doi.org/10.1038/s41597-026-08061-x)
-- [Spinal-Multiple-Myeloma-SEG: Trabecular Bone Segmentation Extension, Version 2](https://doi.org/10.5281/zenodo.21628232) and its [MELBA publication](https://doi.org/10.59275/j.melba.2026-d741)
 - [nnU-Net: a self-configuring method for deep learning-based biomedical image segmentation](https://doi.org/10.1038/s41592-020-01008-z)
 - [nnU-Net Revisited: A Call for Rigorous Validation in 3D Medical Image Segmentation](https://doi.org/10.1007/978-3-031-72114-4_47)
 
