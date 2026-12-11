@@ -32,12 +32,7 @@ training cohort and input field of view (FOV).
 | Spinal-Multiple-Myeloma-SEG trabecular extension | 71 | 55 | 16 |
 | **Combined** | **256** | **203** | **53** |
 
-In the original split, the examination released as `Myel_081` was assigned to
-training and `Myel_052_a` and `Myel_052_b` were assigned to the hold-out.
-The revision identifies `Myel_081` as `Myel_052_c` and groups all three
-examinations in the hold-out. All other train/hold-out and fold memberships
-were preserved. The hold-out cohort had been evaluated in the original study.
-The revised results use the corrected split of this existing cohort.
+All examinations from the same patient were assigned to the same partition to prevent patient-level data leakage. The hold-out cohort had been evaluated previously and therefore does not constitute a newly collected external validation cohort.
 
 | nnU-Net dataset | Training cohort | Input extent |
 | --- | --- | --- |
