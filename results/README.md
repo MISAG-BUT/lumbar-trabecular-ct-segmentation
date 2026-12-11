@@ -1,7 +1,7 @@
 # BVM 2027 evaluation results
 
 These files contain the final results for *Deep Learning Segmentation of the
-Lumbar Vertebral Trabecular Compartment in CT*. They cover the corrected
+Lumbar Vertebral Trabecular Compartment in CT*. They cover the
 patient-grouped hold-out, the internal out-of-fold (OOF) analysis, the Lum-only
 baseline and the field-of-view experiments. See the [experiment registry] and
 [analysis plan] for exact model definitions and analysis rules.

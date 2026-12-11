@@ -1,33 +1,46 @@
-# Training the revised experiment
+# Plan, preprocess and train
 
-Prepare the raw datasets and install the versioned folds using the
-[data preparation guide](../data_preparation/README.md). Use fresh nnU-Net
-raw, preprocessed, and results roots for this revision. Before planning, verify
-that each raw dataset agrees with its published training inventory. Record the
-nnU-Net version, trainer, plan ID, command line, target spacing and resampling,
-hardware, training duration, and available seeds for each run.
+Create the raw datasets using the [data preparation guide](../data_preparation/README.md).
+Use **nnU-Net v2.8.1** and set `nnUNet_raw`, `nnUNet_preprocessed` and
+`nnUNet_results` to separate directories. Verify the raw training inventory
+before planning. Fit the plans and normalisation statistics on `imagesTr`
+for each dataset. The folds of each architecture share the resulting plan.
 
-The project lock file specifies nnU-Net 2.8.1. Pin the environment used for the
-new experiment. Plan both 3D full-resolution variants using the training data:
+| Dataset | Training cohort | Input extent |
+| --- | --- | --- |
+| 910 | 148 LumVBCanSeg + 55 MM examinations | Original FOV |
+| 911 | Same 203 examinations as 910 | Lumbar-cropped variant |
+| 912 | 148 LumVBCanSeg examinations | Lum-only training with the Dataset911 hold-out geometry |
+
+Keep hold-out cases out of fitting and model selection. Use the same
+training protocol across datasets within each architecture.
+
+## Standard nnU-Net and ResEncL
+
+Run these commands in the configured environment. Replace `DATASET_ID`
+with `910`, `911` or `912`; run each planner once per dataset.
 
 ```bash
-nnUNetv2_plan_and_preprocess -d "$DATASET_ID" -c 3d_fullres --verify_dataset_integrity
-nnUNetv2_plan_and_preprocess -d "$DATASET_ID" -c 3d_fullres \
-  -pl nnUNetPlannerResEncL --verify_dataset_integrity
-nnUNetv2_train "$DATASET_ID" 3d_fullres "$FOLD" -tr nnUNetTrainer -p nnUNetPlans
-nnUNetv2_train "$DATASET_ID" 3d_fullres "$FOLD" -tr nnUNetTrainer -p nnUNetResEncUNetLPlans
+nnUNetv2_plan_and_preprocess -d DATASET_ID -c 3d_fullres --verify_dataset_integrity
+nnUNetv2_plan_and_preprocess -d DATASET_ID -c 3d_fullres -pl nnUNetPlannerResEncL --verify_dataset_integrity
 ```
 
-Train folds 0 through 4 and all for Dataset910 and Dataset911. Train folds 0
-through 4 for Dataset912 for the paired ensemble comparison. Dataset912 has 148
-LumVBCanSeg training examinations and uses the same hold-out input geometry as
-Dataset911. Match the baseline and combined training protocols within each
-architecture. Fit plans and normalization statistics using the respective raw
-training inventory. The commands above use one training-cohort plan per dataset
-and architecture, shared across the folds.
+Install or verify the dataset-specific `splits_final.json` in
+`nnUNet_preprocessed` before training. Run both commands for each dataset
+with `FOLD` set in turn to `0`, `1`, `2`, `3`, `4` and `all`.
 
-Follow the [final inference guide](../inference/README.md) and
-[experiment registry](../inference/experiments.tsv) for the paper's test
-ensembles, cross-FOV, Dataset912 baseline, and out-of-fold experiments.
-For optional local `fold_all` prediction, use the standard nnU-Net
-[model-folder command](../../README.md#predict-on-your-own-ct).
+```bash
+nnUNetv2_train DATASET_ID 3d_fullres FOLD -tr nnUNetTrainer -p nnUNetPlans
+nnUNetv2_train DATASET_ID 3d_fullres FOLD -tr nnUNetTrainer -p nnUNetResEncUNetLPlans
+```
+
+The model release includes all six folds for both architectures on all
+three datasets. The study uses folds 0?4 for hold-out ensembles and OOF
+predictions. The supplementary `fold_all` model uses the full training
+subset and was not evaluated in the paper. See the
+[inference guide](../inference/README.md) for prediction.
+
+Record the software versions, trainer and plan IDs, command lines,
+spacing and resampling, hardware, runtime and available seed information.
+The [MetaCentrum guide](../inference/METACENTRUM.md) records the original
+inference environment.

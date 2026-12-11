@@ -1,39 +1,31 @@
 # BVM 2027 evaluation
 
-From the repository root with the project environment active, run:
+For published tables and figure reproduction, see the
+[results guide](../../results/README.md). To evaluate your own reproduction
+of the study, run from the repository root with the locked environment.
+Replace the quoted path placeholders with your paths.
 
-    python scripts/analysis/make_bvm_results_final.py --raw-root /path/to/nnUNet_raw --pred-root /path/to/predikt_bvm_final --out-dir /path/to/BVM2027_evaluation_final
+```bash
+uv run --locked python scripts/analysis/make_bvm_results_final.py --raw-root "RAW_ROOT" --pred-root "PREDICTION_ROOT" --out-dir "EVALUATION_OUTPUT"
+```
 
-Use the directory containing the 12 experiment directories directly as
-the prediction root. On Windows, pass the current raw data path explicitly
-(e.g. a mapped network drive) and quote any path containing spaces.
-Inputs are read-only. Choose an output outside the checkout; if the directory
-already contains files, the runner creates a new timestamped subdirectory.
+`PREDICTION_ROOT` must directly contain the 12 prediction directories named
+in the [experiment registry](../inference/experiments.tsv). Verify prediction
+integrity before evaluating. Inputs are read-only. Choose an output outside
+the checkout. The runner creates a timestamped subdirectory if the specified
+output already contains files.
 
-The runner calls the main evaluator for case inventory, geometry, reference
-adjudication and long-form metrics. It then generates patient- and
-examination-level results, paired contrasts, findings from detection and FOV
-analyses, CSV and LaTeX tables, PDF figures and 300 dpi PNG figures. The
-configuration, split definitions, run log, inventory and SHA-256 manifest
-accompany the outputs. The run expects transferred artifacts that have
-already passed the inference integrity audit.
+The evaluator checks case coverage, geometry and reference status, then
+exports level, examination and patient metrics, paired comparisons, detection
+and FOV results, CSV and LaTeX tables, PDF figures and 300 dpi PNG figures.
+It records the configuration, split definitions, run log, inventory and
+SHA-256 checksums. See the [analysis plan](ANALYSIS_PLAN.md) for denominators,
+reference exceptions, statistical methods and limitations.
 
-See [the analysis plan](ANALYSIS_PLAN.md) for definitions, denominators,
-reference provenance and the statistical interpretation. The small
-reference exception table supplements the corrected split definitions. See
-[the inference registry](../inference/experiments.tsv) for experiment names.
+### Standalone cranial false-positive inspection
 
-The quantitative Lum-only baseline uses the Dataset912 ensembles. To reproduce the
-manuscript MM boxplot from the archived patient-level metrics and paired tests,
-use a new, separate output directory. This mode does not run evaluation and
-can overwrite the two figure files if the output directory already exists:
+```bash
+uv run --locked python scripts/analysis/check_cranial_false_positives.py --raw-root "RAW_ROOT" --pred-root "PREDICTION_ROOT"
+```
 
-    python scripts/analysis/make_bvm_results_final.py --figures-from /path/to/BVM2027_evaluation_final --out-dir /path/to/boxplot_output
-
-This reads `patient_level_metrics.csv` and `paired_wilcoxon.csv` and writes
-`boxplots_main.png` and `boxplots_main.pdf`.
-
-For standalone cranial false-positive inspection, pass the prediction
-directory explicitly. The final evaluator calls the same analysis internally.
-
-    uv run python scripts/analysis/check_cranial_false_positives.py --raw-root /path/to/nnUNet_raw --pred-root /path/to/predikt_bvm_final
+The final evaluator uses the same cranial analysis internally.

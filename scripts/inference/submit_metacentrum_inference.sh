@@ -53,8 +53,14 @@ for name in "${selection[@]}"; do
 done
 commit=$(git -C "$repo" rev-parse HEAD)
 if (( ! dry )); then
-    [[ $(git -C "$repo" branch --show-current) == restructure && -z $(git -C "$repo" status --porcelain) ]] ||
-        { echo 'Submit from a clean restructure checkout.' >&2; exit 1; }
+    branch=$(git -C "$repo" branch --show-current)
+    status=$(git -C "$repo" status --porcelain)
+    [[ "$branch" == main && -z "$status" ]] ||
+        { echo 'Submit from a clean main checkout.' >&2; exit 1; }
+    remote_main=$(git -C "$repo" rev-parse --verify refs/remotes/origin/main) ||
+        { echo 'Fetch origin before submitting from main.' >&2; exit 1; }
+    [[ "$commit" == "$remote_main" ]] ||
+        { echo 'Synchronize main with origin/main before submitting.' >&2; exit 1; }
     python3 "$here/bvm_audit.py" --raw "$nnUNet_raw" --preprocess "$nnUNet_preprocessed" \
         --receipt "$BVM_AUDIT_RECEIPT" --commit "$commit"
 fi

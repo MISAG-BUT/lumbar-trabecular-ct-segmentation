@@ -146,7 +146,7 @@ uv sync --locked
 ```
 
 The lockfile uses **nnU-Net v2.8.1**. Use a compatible PyTorch environment
-for your GPU. The [MetaCentrum inference guide](scripts/inference/README.md)
+for your GPU. The [MetaCentrum inference guide](scripts/inference/METACENTRUM.md)
 documents the separately validated cluster environment for reproducing the
 study runs.
 

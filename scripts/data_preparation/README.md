@@ -1,102 +1,81 @@
-# Reproduce the corrected datasets
+# Prepare the study datasets
 
-Use fresh working directories for this revision. The input roots can be read-only.
-Keep the original training artifacts and reference splits in a separate archive.
-Confirm that IDs 910, 911, and (if preparing the baseline) 912 are available across
-the intended raw, preprocessed, and results roots.
+Use separate raw, preprocessed and model output roots with dataset IDs
+910?912 available. Source CT and masks can be read-only.
 
 ## Source layouts
 
-- **LumVBCanSeg:** the Task908 directory with paired <case>.nii.gz and
-  <case>_seg.nii.gz files.
-- **TCIA DICOM:** the collection root. The scanner walks nested folders, selects
-  conventional CT by the _konv series description or a matching SeriesInstanceUID
-  in the optional TCIA image-data TSV, and checks for duplicate examinations.
-  When the description does not name an examination, the scanner uses examination
-  folders and DICOM identifiers, with the TSV available for UID-based resolution.
-  Use an image-data TSV with Patient ID and Conventional CT Series Instance UID
-  columns if your export lacks conventional series descriptions or examination
-  names. Use metadata describing the exact acquisition inventory.
-- **MM NIfTI:** a flat CT directory with <case>_konv.nii.gz files. The trabecular
-  and whole-spine roots can contain nested directories. Files must end in
-  _trabecular_spine_segmentation.nii.gz and _spine_segmentation.nii.gz.
-- **Sources already aligned:** supply prepared CT and expert masks directly to
-  Dataset910 and Dataset911. Otherwise run extraction and alignment first.
+- **LumVBCanSeg:** the Task908 directory with paired `<case>.nii.gz` and
+  `<case>_seg.nii.gz` files.
+- **MM DICOM:** the TCIA collection root. The scanner walks nested folders
+  and selects conventional CT using the `_konv` series description or a
+  series UID from the optional TCIA image-data TSV. Pass `--metadata TSV`
+  to the diagnosis and extraction commands if needed. The TSV must identify
+  the acquisition inventory with Patient ID and Conventional CT Series
+  Instance UID columns.
+- **MM NIfTI:** a flat CT directory with `<case>_konv.nii.gz` files.
+  Mask directories may be nested. Trabecular and whole-spine masks must end
+  in `_trabecular_spine_segmentation.nii.gz` and `_spine_segmentation.nii.gz`,
+  respectively. If CT and expert masks are already aligned, use them directly
+  for the dataset creation steps.
 
-The [alias map](definitions/examination_aliases.json) maps Myel_081 to
-Myel_052_c. Myel_052_a, Myel_052_b and Myel_052_c share patient Myel_052.
-Each resource collection is indexed independently, so a legacy CT can match a
-corrected mask and vice versa. Two entries for the same canonical examination
-within one collection are an error. Derived intermediates keep the source
-basename. Raw nnU-Net files use the canonical examination ID. CT provenance
-records the source ID and series UID. The prepared split and QC metadata record
-the source CT and mask names, and the crop report records the source spine mask.
+The [alias map](definitions/examination_aliases.json) normalises MM case IDs
+to the study definitions. Input collections are indexed independently and
+reject duplicate canonical cases. Derived intermediates retain the source
+basename. The nnU-Net raw data use canonical case IDs. Preparation metadata
+records source file names, series UIDs and crop provenance. The two
+identifier conventions and representative nested layouts are covered by
+synthetic tests. Verify the inventory of your source release before use.
 
-The released Myel_081 convention is supported. The Myel_052_c convention and
-representative nested directory structures are covered by fixtures. Compatibility
-with the actual upcoming TCIA release remains to be verified when it is available.
+## Prepare raw data and folds
 
-## Commands
-
-Run from the repository root. Set the shell variables to absolute paths:
+Run from the repository root with the locked environment. Replace the quoted
+path placeholders with your paths. The first three commands diagnose and
+prepare MM CT and masks when starting from DICOM and source masks.
 
 ```bash
-prep=scripts/data_preparation
-# Optional when starting with DICOM. Add --metadata "$TCIA_IMAGE_DATA_TSV" as needed.
-uv run python "$prep/diagnose_dataset.py" --source "$DICOM_ROOT"
-uv run python "$prep/extract_conventional_ct.py" --source "$DICOM_ROOT" --output "$MM_CT"
-uv run python "$prep/copy_segmentations.py" --ct-root "$MM_CT" \
-  --trabecular-root "$EXPERT_TRABECULAR" --spine-root "$WHOLE_SPINE" --output "$ALIGNED"
-# Use ALIGNED for both mask roots after alignment, or your verified aligned mask roots.
-uv run python "$prep/create_dataset910_for_nnUNet.py" --raw-root "$nnUNet_raw" \
-  --lum-root "$LUM_TASK908" --mm-ct-root "$MM_CT" --trabecular-root "$ALIGNED"
-uv run python "$prep/create_dataset911_from_dataset910.py" --raw-root "$nnUNet_raw" \
-  --spine-root "$ALIGNED"
-uv run python "$prep/create_dataset912_lum_only.py" --raw-root "$nnUNet_raw"
-uv run python "$prep/create_patient_level_splits_910_911.py" --raw-root "$nnUNet_raw" \
-  --preprocessed-root "$nnUNet_preprocessed" --datasets 910 911 912
+uv run --locked python scripts/data_preparation/diagnose_dataset.py --source "DICOM_ROOT"
+uv run --locked python scripts/data_preparation/extract_conventional_ct.py --source "DICOM_ROOT" --output "MM_CT"
+uv run --locked python scripts/data_preparation/copy_segmentations.py --ct-root "MM_CT" --trabecular-root "EXPERT_TRABECULAR" --spine-root "WHOLE_SPINE" --output "ALIGNED"
+uv run --locked python scripts/data_preparation/create_dataset910_for_nnUNet.py --raw-root "RAW_ROOT" --lum-root "LUM_TASK908" --mm-ct-root "MM_CT" --trabecular-root "ALIGNED"
+uv run --locked python scripts/data_preparation/create_dataset911_from_dataset910.py --raw-root "RAW_ROOT" --spine-root "ALIGNED"
+uv run --locked python scripts/data_preparation/create_dataset912_lum_only.py --raw-root "RAW_ROOT"
+uv run --locked python scripts/data_preparation/create_patient_level_splits_910_911.py --raw-root "RAW_ROOT" --preprocessed-root "PREPROCESSED_ROOT" --datasets 910 911 912
 ```
 
-For a transfer to another machine, use the following command in place of the
-last command above. It writes only to the raw dataset directories:
-
-    uv run python scripts/data_preparation/create_patient_level_splits_910_911.py --raw-root "$nnUNet_raw" --transport-only --datasets 910 911 912
-
-Transfer the complete raw directories. On the training machine, copy each
-dataset's splits_final.json from its raw directory to the same dataset name under
-nnUNet_preprocessed before running nnUNetv2_train. Confirm that the files match.
-If a destination split already exists, compare it with the transport copy before
-using the dataset. Preserve the raw copies as the reference for the run.
-
-The [train/test manifest](definitions/train_test_split.json) and [CV folds](definitions/splits_final.json)
-are the corrected definitions derived from the original archived assignments. The
-only change is the reassignment and renaming of the corrected examination.
-Dataset910 and Dataset911 have 203 training and 53 hold-out cases. Dataset911
-reorients MM images and masks to RAS and retains all slices from the inferior end
-through the most superior slice containing T10. It preserves the full in-plane
-extent. The same slice bounds apply to CT, trabecular masks and the whole-spine
-mask used for crop QC. Preparation fails if the crop would discard any
-annotated trabecular voxel. The crop_parameters.csv report records the final
-exclusive stop index and original and retained slice counts. LumVBCanSeg images
-are copied without cropping.
-
-Dataset912 has 148 training examinations, uses the LumVBCanSeg members of the
-same folds, and copies the 53 Dataset911 hold-out pairs byte for byte.
-The baseline's training
-label space is L1-L5. Hold-out reference masks preserve L6 for separate analysis.
-For primary paired comparisons involving Dataset912, use L1-L5.
-
-Install and verify the published fold files before training. Follow the
-[training guide](../training/README.md) using fresh plans, fingerprints,
-preprocessing outputs and checkpoints. Keep hold-out inputs out of fitting and
-model selection. For baseline ensemble inference on the same Dataset911 test
-images, use the Dataset912 entries in the [experiment registry](../inference/experiments.tsv)
-and follow the [final inference guide](../inference/README.md).
-The final evaluator records the training dataset ID to distinguish Dataset912
-baseline predictions from Dataset911 results.
-
-Run the compatibility tests with:
+For transport, replace the last command with the version below. It writes
+the fold files to the raw dataset directories.
 
 ```bash
-uv run python -m unittest discover -s tests -v
+uv run --locked python scripts/data_preparation/create_patient_level_splits_910_911.py --raw-root "RAW_ROOT" --transport-only --datasets 910 911 912
+```
+
+Transfer the complete raw directories. Copy each dataset's
+`splits_final.json` into its matching preprocessing directory before
+training. If a split already exists there, verify that it matches the
+transport copy before using it. See the [training guide](../training/README.md).
+
+## Input geometry
+
+Dataset910 retains the original acquisition FOV. Dataset911 reorients MM
+images and masks to RAS and keeps all slices from the inferior end through
+the most superior slice containing T10. It keeps the full in-plane extent.
+CT, trabecular masks and the whole-spine mask use the same slice bounds.
+Preparation rejects crops that remove any annotated trabecular voxel.
+`crop_parameters.csv` records the exclusive stop index and original and
+retained slice counts. LumVBCanSeg images retain their original extent.
+
+## Cohorts and labels
+
+Datasets 910 and 911 share the [train/hold-out assignment](definitions/train_test_split.json)
+and [five folds](definitions/splits_final.json), with 203 training and 53
+hold-out examinations. Dataset912 uses the 148 LumVBCanSeg training cases
+from these folds and copies all 53 Dataset911 hold-out image/mask pairs
+byte for byte. Dataset912 trains on L1?L5. Hold-out references retain L6
+for separate analysis. Primary paired comparisons use annotated L1?L5.
+
+Run the compatibility tests from the repository root:
+
+```bash
+uv run --locked python -m unittest discover -s tests -v
 ```
