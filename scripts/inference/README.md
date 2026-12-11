@@ -1,15 +1,29 @@
 # Deploy and run BVM 2027 inference on MetaCentrum
 
+## Choose an environment
+
+- **Local development and analysis** use the repository's `uv.lock`. Run
+  `uv sync --locked` from the checkout. See the [evaluation guide](../evaluation/README.md)
+  for local analysis and figure reproduction.
+- **Published-model inference** uses nnU-Net v2.8.1 in a compatible local
+  PyTorch environment. Follow the [model-folder examples](../../README.md#predict-on-your-own-ct).
+- **Study reproduction on MetaCentrum** uses the original pinned Python,
+  nnU-Net and PyTorch environment inside the NGC 26.06 container, with
+  the PBS and GPU settings below.
+
 ## Frontend: deploy the approved checkout
 
-Use an existing authorized GitHub SSH key or agent. Verify GitHub's host key
-through your established GitHub SSH configuration. Do not put credentials in
-repository URLs, shell scripts or PBS variables.
+Set `BVM_BASE` to your absolute shared project path (without commas).
+The examples use HTTPS by default. To use SSH with an existing authorized
+GitHub key or agent, set `BVM_GIT_URL` to
+`git@github.com:MISAG-BUT/lumbar-trabecular-ct-segmentation.git` and verify
+GitHub's host key. For an existing checkout, choose the URL form matching
+its remote. Keep credentials out of repository URLs, scripts and PBS variables.
 
 ```bash
-export BVM_BASE=/auto/brno2/brno2/nohel/nnunet_V2_metacentrum_example
-repo="$BVM_BASE/code/lumbar-trabecular-ct-segmentation"
-url=git@github.com:MISAG-BUT/lumbar-trabecular-ct-segmentation.git
+export BVM_BASE="/path/to/shared/bvm-project"
+repo="${BVM_REPO:-$BVM_BASE/code/lumbar-trabecular-ct-segmentation}"
+url="${BVM_GIT_URL:-https://github.com/MISAG-BUT/lumbar-trabecular-ct-segmentation.git}"
 
 if [ ! -e "$repo" ]; then
     git clone --branch restructure --single-branch "$url" "$repo"
@@ -27,12 +41,13 @@ test "$(git rev-parse HEAD)" = "$(git rev-parse origin/restructure)"
 source scripts/inference/metacentrum_paths.sh
 ```
 
-Compare the printed commit to the approved commit before continuing. An existing
-HTTPS checkout can use its authorized credential helper and remote, after
-checking that it is the same repository. Keep the checkout unchanged while jobs
-are queued or running. Defaults are data/nnUNet_raw, preprocess,
-results_BVM2027_final, and predikt_bvm under BVM_BASE. Override the standard
-nnU-Net variables and OUTPUT_ROOT before sourcing the defaults.
+Compare the printed commit to the approved commit before continuing. Keep the
+checkout unchanged while jobs are queued or running. The defaults under
+`BVM_BASE` are `data/nnUNet_raw`, `preprocess`, `results_BVM2027_final` and
+`predikt_bvm`. Set the standard nnU-Net variables, `OUTPUT_ROOT` or
+`BVM_AUDIT_RECEIPT` before sourcing the defaults to use other locations.
+The original virtual environment is expected at `$BVM_BASE/code/venv_BVM2027`.
+The submitter passes the resolved data paths and the actual checkout path to PBS.
 
 Request an interactive CPU allocation from the frontend:
 
@@ -44,8 +59,8 @@ qsub -I -q default@pbs-m1.metacentrum.cz \
 ## Interactive CPU job: one full audit
 
 ```bash
-export BVM_BASE=/auto/brno2/brno2/nohel/nnunet_V2_metacentrum_example
-cd "$BVM_BASE/code/lumbar-trabecular-ct-segmentation"
+export BVM_BASE="/path/to/shared/bvm-project"
+cd "${BVM_REPO:-$BVM_BASE/code/lumbar-trabecular-ct-segmentation}"
 source scripts/inference/metacentrum_paths.sh
 commit=$(git rev-parse HEAD)
 bash scripts/inference/metacentrum_container.sh bvm_environment.py &&

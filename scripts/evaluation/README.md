@@ -32,3 +32,8 @@ can overwrite the two figure files if the output directory already exists:
 
 This reads `patient_level_metrics.csv` and `paired_wilcoxon.csv` and writes
 `boxplots_main.png` and `boxplots_main.pdf`.
+
+For standalone cranial false-positive inspection, pass the prediction
+directory explicitly. The final evaluator calls the same analysis internally.
+
+    uv run python scripts/analysis/check_cranial_false_positives.py --raw-root /path/to/nnUNet_raw --pred-root /path/to/predikt_bvm_final

@@ -40,7 +40,6 @@ import pandas as pd
 from scipy.ndimage import label as cc_label, generate_binary_structure, find_objects
 
 
-DEFAULT_PRED_ROOT = Path(r"E:\nnUNet_v2_MAIN_FILE\nnUNet_results\predikt_bvm")
 DEFAULT_RAW_ROOT = Path(os.environ.get("nnUNet_raw", "nnUNet_raw"))
 
 DATASET_910 = "Dataset910_LumbarTrabecularSeg_FullFOV"
@@ -364,8 +363,8 @@ def main():
     parser.add_argument(
         "--pred-root",
         type=Path,
-        default=DEFAULT_PRED_ROOT,
-        help=f"Prediction root (default: {DEFAULT_PRED_ROOT})",
+        required=True,
+        help="Directory containing the prediction experiment folders",
     )
     parser.add_argument(
         "--raw-root",

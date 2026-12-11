@@ -16,6 +16,30 @@ nnUNet_preprocessed/
 nnUNet_results/
 predictions/
 
+# Local credentials and biomedical working files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.ppk
+id_rsa
+id_ed25519
+id_ecdsa
+id_dsa
+*.[dD][cC][mM]
+*.dicom
+*.pt
+*.safetensors
+*.npz
+*.npy
+*.pkl
+*.b2nd
+predikt_bvm/
+predikt_bvm_final/
+results_BVM2027_final/
+.jobs/
+
 # BVM 2027 results: allow only the reviewed release inventory
 /results/*
 !/results/README.md

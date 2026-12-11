@@ -1,5 +1,10 @@
 # Shared MetaCentrum paths. Source this file from Bash.
-export BVM_BASE="${BVM_BASE:-/auto/brno2/brno2/nohel/nnunet_V2_metacentrum_example}"
+if [[ "${BVM_BASE:-}" != /* || "$BVM_BASE" == *,* ]]; then
+    printf '%s
+' 'Set BVM_BASE to an absolute MetaCentrum project path without commas.' >&2
+    return 2
+fi
+export BVM_BASE
 export nnUNet_raw="${nnUNet_raw:-$BVM_BASE/data/nnUNet_raw}"
 export nnUNet_preprocessed="${nnUNet_preprocessed:-$BVM_BASE/preprocess}"
 export nnUNet_results="${nnUNet_results:-$BVM_BASE/results_BVM2027_final}"

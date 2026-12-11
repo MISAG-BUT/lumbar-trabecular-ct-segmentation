@@ -30,4 +30,4 @@ Follow the [final inference guide](../inference/README.md) and
 [experiment registry](../inference/experiments.tsv) for the paper's test
 ensembles, cross-FOV, Dataset912 baseline, and out-of-fold experiments.
 For optional local `fold_all` prediction, use the standard nnU-Net
-[model-folder command](../../README.md#inference-by-model-folder).
+[model-folder command](../../README.md#predict-on-your-own-ct).
