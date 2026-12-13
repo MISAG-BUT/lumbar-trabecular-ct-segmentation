@@ -275,7 +275,10 @@ def _draw_mm_boxplot(patient_level: pd.DataFrame, groups, colors, png_path: Path
         fig.suptitle("Multiple myeloma cohort", fontsize=13)
     fig.tight_layout()
     fig.savefig(png_path, dpi=600, bbox_inches="tight")
-    fig.savefig(pdf_path, bbox_inches="tight")
+    with matplotlib.rc_context():
+        matplotlib.rcParams["pdf.fonttype"] = 42
+        matplotlib.rcParams["ps.fonttype"] = 42
+        fig.savefig(pdf_path, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -320,8 +323,7 @@ def manuscript_mm_boxplot(evaluation_dir, output):
 
     plot_data = pd.concat(frames).rename(columns={"dice": "dice_mean", "hd95_mm": "hd95_mean"})
     output.mkdir(parents=True, exist_ok=True)
-    stem = output / "boxplots_main"
-    _draw_mm_boxplot(plot_data, groups, colors, stem.with_suffix(".png"), stem.with_suffix(".pdf"),
+    _draw_mm_boxplot(plot_data, groups, colors, output / "boxplots_main.png", output / "4092-boxplots_main.pdf",
                     dice_ylim=(0, 1), positions=positions, annotations=annotations, show_title=False)
 
 
