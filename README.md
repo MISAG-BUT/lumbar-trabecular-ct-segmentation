@@ -1,12 +1,14 @@
 # [BVM 2027] Deep Learning Segmentation of the Lumbar Vertebral Trabecular Compartment in CT
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23801586.svg)](https://doi.org/10.5281/zenodo.23801586)
+
 ## Overview
 
 This repository accompanies *Deep Learning Segmentation of the Lumbar Vertebral
 Trabecular Compartment in CT* at **Bildverarbeitung für die Medizin 2027 (BVM 2027)**.
 
 - **Paper DOI** pending publication
-- **Zenodo model DOI** pending release
+- **Zenodo model DOI** [10.5281/zenodo.23801586](https://doi.org/10.5281/zenodo.23801586) (version 1.0.0)
 
 **Authors** Michal Nohel<sup>1,2,*</sup>, Roman Jakubicek<sup>1</sup>,
 Vlastimil Valek<sup>3,4</sup>, Marek Dostal<sup>3,5</sup>, Jiri Chmelik<sup>1</sup>
@@ -152,7 +154,8 @@ study runs.
 
 ### Trained model archives
 
-The Zenodo release is planned as one ZIP per dataset:
+The [Zenodo release](https://zenodo.org/records/23801586) (version 1.0.0,
+published December 11, 2026) provides one ZIP per dataset:
 
 - `Dataset910_LumbarTrabecularSeg_FullFOV.zip`
 - `Dataset911_LumbarTrabecularSeg_LumbarCrop.zip`
@@ -163,8 +166,10 @@ Each archive preserves the original nnU-Net dataset directory and both
 **six model configurations and 36 `checkpoint_final.pth` files**. Each
 configuration includes `dataset.json`, `plans.json`, and checkpoints in
 `fold_0` through `fold_4` and `fold_all`. The Zenodo split files document the
-combined train/hold-out assignment and the cross-validation folds, including
-the Dataset912-specific `splits_final_Dataset912.json`.
+combined train/hold-out assignment and the cross-validation folds
+(`train_test_split.json`, `splits_final.json` and the Dataset912-specific
+`splits_final_Dataset912.json`). The record also provides `README.txt` and
+`SHA256SUMS.txt`.
 
 Extract the chosen ZIP into your `nnUNet_results` directory. Keep the
 dataset, model and fold names intact. Set the standard nnU-Net environment
@@ -209,7 +214,7 @@ uv run --locked nnUNetv2_predict_from_modelfolder -i INPUT -o OUTPUT_ALL -m "nnU
 ### BVM 2027 paper
 
 Cite the associated BVM 2027 paper and the versioned Zenodo model record.
-The paper DOI and the DOI of the trained models will be added when available.
+The paper DOI is pending publication.
 
 ```bibtex
 @inproceedings{nohel2027trabecular,
@@ -217,6 +222,21 @@ The paper DOI and the DOI of the trained models will be added when available.
   author    = {Nohel, Michal and Jakubicek, Roman and Valek, Vlastimil and Dostal, Marek and Chmelik, Jiri},
   booktitle = {Bildverarbeitung für die Medizin 2027},
   year      = {2027}
+}
+```
+
+### Trained nnU-Net models
+
+```bibtex
+@misc{nohel_2026_23801586,
+  author    = {Nohel, Michal and Jakubicek, Roman and Valek, Vlastimil and Dostál, Marek and Chmelik, Jiri},
+  title     = {{[BVM 2027]} Deep Learning Segmentation of the Lumbar Vertebral Trabecular Compartment in {CT} -- Trained {nnU-Net} Models},
+  month     = dec,
+  year      = {2026},
+  publisher = {Brno University of Technology},
+  version   = {1.0.0},
+  doi       = {10.5281/zenodo.23801586},
+  url       = {https://doi.org/10.5281/zenodo.23801586}
 }
 ```
 
